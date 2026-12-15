@@ -1,0 +1,2707 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>آرنا بقا | مینی‌اپ تورنمنت حذفی ۴ گانه تلگرام</title>
+  <!-- SDK رسمی مینی‌اپ تلگرام -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- فونت فارسی وزیرمتن -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- تیلویند CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Vazirmatn', 'Tahoma', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    input, textarea { user-select: text; }
+    html, body {
+      font-family: 'Vazirmatn', Tahoma, system-ui, -apple-system, sans-serif;
+      background-color: #0b1120;
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .glass-card {
+      background: rgba(17, 26, 46, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.94) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop { animation: popIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .animate-shake { animation: shake 0.36s ease-in-out; }
+
+    @keyframes bombPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.6); border-color: rgba(244, 63, 94, 0.95); }
+      50% { box-shadow: 0 0 24px 3px rgba(244, 63, 94, 0.35); border-color: rgba(251, 113, 133, 1); }
+    }
+    .bomb-urgent { animation: bombPulse 0.6s infinite; }
+
+    @keyframes edgeDanger {
+      0%, 100% { box-shadow: inset 0 0 28px rgba(244, 63, 94, 0.35); }
+      50% { box-shadow: inset 0 0 56px rgba(244, 63, 94, 0.65); }
+    }
+    .screen-danger-glow { animation: edgeDanger 0.7s infinite; }
+
+    @keyframes activeRing {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.45); }
+      50% { box-shadow: 0 0 0 7px rgba(56, 189, 248, 0); }
+    }
+    .active-player-ring { animation: activeRing 1.5s infinite; }
+
+    @keyframes floatTrophy {
+      0%, 100% { transform: translateY(0) rotate(-2deg); }
+      50% { transform: translateY(-7px) rotate(2deg); }
+    }
+    .animate-trophy { animation: floatTrophy 2.2s ease-in-out infinite; }
+  </style>
+</head>
+<body class="flex justify-center items-start bg-[#0b1120] text-slate-100">
+
+  <!-- هاله هشدار لبه صفحه در ۱۰ ثانیه پایانی -->
+  <div id="danger-edge-overlay" class="fixed inset-0 pointer-events-none z-40 hidden screen-danger-glow"></div>
+
+  <!-- نورپردازی پس‌زمینه نئونی -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+    <div class="absolute -top-28 -right-24 w-72 h-72 bg-indigo-600/15 rounded-full blur-3xl"></div>
+    <div class="absolute top-1/2 -left-24 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl"></div>
+    <div class="absolute -bottom-24 right-1/4 w-72 h-72 bg-rose-500/10 rounded-full blur-3xl"></div>
+  </div>
+
+  <!-- پوسته اصلی موبایل‌محور -->
+  <div id="app" class="relative z-10 w-full max-w-[480px] min-h-[100dvh] flex flex-col px-3 py-2.5 sm:py-4">
+
+    <!-- بنر خوشامدگویی دعوت دوستان (Deep Link) -->
+    <div id="referral-banner" class="hidden mb-2.5 glass-card rounded-2xl px-3.5 py-2.5 border border-emerald-400/50 bg-emerald-500/10 flex items-center justify-between gap-2 animate-pop">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-xl shrink-0">🎉</span>
+        <div class="text-xs font-bold text-emerald-200 truncate">
+          شما با دعوت <span id="referral-inviter-name" class="text-white font-black">دوستتان</span> وارد آرنا بقا شدید!
+        </div>
+      </div>
+      <button id="close-referral-banner" type="button" class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-200 text-xs font-black shrink-0">✕</button>
+    </div>
+
+    <!-- ==================== ۱. صفحه لابی و انتخاب بازی ==================== -->
+    <section id="lobby-screen" class="flex-1 flex flex-col justify-between gap-3 animate-pop">
+      <div class="space-y-2.5">
+        <!-- هدر -->
+        <header class="glass-card rounded-2xl p-3 flex items-center justify-between shadow-lg">
+          <div class="flex items-center gap-2.5">
+            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-sky-500 to-cyan-400 flex items-center justify-center text-2xl shadow-lg shadow-sky-500/25">
+              💣
+            </div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <h1 class="text-lg font-black tracking-tight text-white">آرنا بقا</h1>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">۴ بازی حذفی</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5">بمب ۳۰ ثانیه‌ای مشترک • زنده بمان و قهرمان شو!</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="open-rules-btn" type="button" aria-label="قوانین بازی" class="h-9 px-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-amber-300 flex items-center gap-1 transition active:scale-95">
+              <span>📜</span><span>قوانین</span>
+            </button>
+            <button id="lobby-sound-btn" type="button" aria-label="صدا" class="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-base transition active:scale-95">
+              🔊
+            </button>
+          </div>
+        </header>
+
+        <!-- دکمه‌های سریع: جدول امتیازات و دعوت دوستان -->
+        <div class="grid grid-cols-2 gap-2">
+          <button id="open-leaderboard-btn" type="button" class="glass-card rounded-2xl px-3 py-2.5 border border-amber-400/30 hover:border-amber-400/70 bg-amber-500/10 flex items-center justify-between transition active:scale-[0.98]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-lg shrink-0">🏆</span>
+              <div class="text-right min-w-0">
+                <div class="text-xs font-black text-amber-200">جدول امتیازات</div>
+                <div id="lobby-my-rank-mini" class="text-[10px] text-slate-400 truncate">رتبه و لیگ آرنا</div>
+              </div>
+            </div>
+            <span class="text-amber-400 text-xs shrink-0">⬅</span>
+          </button>
+
+          <button id="open-invite-btn" type="button" class="glass-card rounded-2xl px-3 py-2.5 border border-cyan-400/30 hover:border-cyan-400/70 bg-cyan-500/10 flex items-center justify-between transition active:scale-[0.98]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-lg shrink-0">🤝</span>
+              <div class="text-right min-w-0">
+                <div class="text-xs font-black text-cyan-200">دعوت دوستان</div>
+                <div class="text-[10px] text-emerald-400 font-bold">+۵۰ امتیاز روزانه</div>
+              </div>
+            </div>
+            <span class="text-cyan-400 text-xs shrink-0">⬅</span>
+          </button>
+        </div>
+
+        <!-- انتخاب یکی از ۴ بازی -->
+        <div class="glass-card rounded-2xl p-3 shadow-md">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-slate-200">🎮 انتخاب نوع بازی آرنا:</span>
+            <span class="text-[10px] font-bold text-rose-400">💣 تایمر مشترک ۳۰ ثانیه‌ای راند</span>
+          </div>
+          <div id="game-selector-grid" class="grid grid-cols-2 gap-2">
+            <button type="button" data-game="quiz" class="game-mode-card text-right p-2.5 rounded-xl border-2 border-cyan-400 bg-cyan-500/15 transition active:scale-[0.98]">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xl">🧠</span>
+                <span id="lobby-quiz-count" class="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-cyan-500/25 text-cyan-200">۲۱۰ سوال</span>
+              </div>
+              <div class="text-xs font-black text-white">کوییز بقا</div>
+              <div class="text-[10px] text-slate-300 mt-0.5">۵ گزینه‌ای • ۱۰ موضوع</div>
+            </button>
+
+            <button type="button" data-game="words" class="game-mode-card text-right p-2.5 rounded-xl border border-slate-700/90 bg-slate-900/70 hover:border-slate-600 transition active:scale-[0.98]">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xl">🔤</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300">۵ دسته واقعی</span>
+              </div>
+              <div class="text-xs font-black text-white">بمب کلمات</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">حرف + موضوع • فرهنگ لغت</div>
+            </button>
+
+            <button type="button" data-game="math" class="game-mode-card text-right p-2.5 rounded-xl border border-slate-700/90 bg-slate-900/70 hover:border-slate-600 transition active:scale-[0.98]">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xl">🔢</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300">سرعتی</span>
+              </div>
+              <div class="text-xs font-black text-white">ریاضی انفجاری</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">محاسبه ذهنی + کیبورد</div>
+            </button>
+
+            <button type="button" data-game="stroop" class="game-mode-card text-right p-2.5 rounded-xl border border-slate-700/90 bg-slate-900/70 hover:border-slate-600 transition active:scale-[0.98]">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xl">🎨</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-purple-500/20 text-purple-300">استروپ</span>
+              </div>
+              <div class="text-xs font-black text-white">تله رنگ‌ها</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">رنگ نوشته یا معنی؟</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- تنظیمات بازیکنان (۲ تا ۸ نفر) -->
+        <div class="glass-card rounded-2xl p-3 shadow-md">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-extrabold text-slate-200">👥 شرکت‌کنندگان (۲ تا ۸ نفر):</span>
+            <div class="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+              <button type="button" id="dec-players-btn" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-black flex items-center justify-center transition active:scale-90 disabled:opacity-35">−</button>
+              <span id="player-count-label" class="w-12 text-center text-xs font-black text-cyan-400">۴ نفر</span>
+              <button type="button" id="inc-players-btn" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-black flex items-center justify-center transition active:scale-90 disabled:opacity-35">+</button>
+            </div>
+          </div>
+
+          <div id="players-setup-list" class="space-y-1.5 max-h-[32dvh] overflow-y-auto pr-0.5"></div>
+          <p class="text-[10px] text-slate-400 mt-2 text-center">
+            روی آواتار بزنید تا تغییر کند • هر اسلات می‌تواند <b>بازیکن</b> یا <b>ربات</b> باشد.
+          </p>
+        </div>
+      </div>
+
+      <!-- دکمه شروع تورنمنت -->
+      <div class="pt-1 pb-1">
+        <button id="start-game-btn" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-l from-emerald-500 via-teal-500 to-cyan-500 hover:brightness-110 text-slate-950 font-black text-base shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+          <span>🚀</span>
+          <span id="start-btn-label">شروع تورنمنت کوییز بقا</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== ۲. صفحه اصلی بازی (HUD + آرنا) ==================== -->
+    <section id="game-screen" class="hidden flex-1 flex flex-col justify-between gap-2">
+      <div class="space-y-2">
+        <!-- نوار بالا -->
+        <div class="glass-card rounded-2xl px-3 py-2 flex items-center justify-between">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="round-badge" class="text-xs font-black px-2.5 py-1 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/35 whitespace-nowrap">
+              راند ۱ از ۳
+            </span>
+            <span id="hud-game-pill" class="text-[11px] font-bold px-2 py-1 rounded-xl bg-slate-900/90 text-slate-300 border border-slate-800 truncate">
+              🧠 کوییز بقا
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="game-sound-btn" type="button" aria-label="صدا" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-sm transition">🔊</button>
+            <button id="quit-game-btn" type="button" aria-label="خروج به لابی" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-950/80 border border-slate-700 hover:border-rose-600 text-slate-300 hover:text-rose-300 flex items-center justify-center text-xs font-black transition">✕</button>
+          </div>
+        </div>
+
+        <!-- نوار افقی بازیکنان (زنده / حذف‌شده) -->
+        <div id="players-status-bar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-0.5"></div>
+
+        <!-- کارت بمب تایمر مشترک ۳۰ ثانیه‌ای راند + نوبت فعلی -->
+        <div id="bomb-timer-card" class="glass-card rounded-2xl p-2.5 border border-slate-700/80 transition-all">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <div id="turn-avatar" class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-xl shrink-0">🦁</div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-bold text-cyan-400">بمب دستِ:</span>
+                  <span id="combo-badge" class="hidden text-[9px] font-black px-1.5 py-0.5 rounded-full bg-orange-500/25 text-orange-300 border border-orange-400/40">🔥 ×۱.۵</span>
+                  <span id="bot-thinking-pill" class="hidden text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 animate-pulse">ربات در حال فکر...</span>
+                </div>
+                <div id="turn-player-name" class="text-sm font-black text-white truncate">بازیکن ۱</div>
+              </div>
+            </div>
+
+            <!-- دکمه تاکتیکی پاس بمب + تایمر دیجیتال ۳۰ ثانیه‌ای -->
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="pass-bomb-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 text-[11px] font-black flex items-center gap-1 transition active:scale-95 disabled:opacity-30 disabled:pointer-events-none" title="یک‌بار در کل بازی نوبت را به نفر بعدی پاس بده">
+                <span>⚡</span><span>پاس بمب</span>
+              </button>
+              <div class="flex items-center gap-1 bg-slate-950/90 border border-slate-800 rounded-xl px-2.5 py-1">
+                <span id="bomb-icon" class="text-sm">💣</span>
+                <span id="timer-text" class="text-base font-black tabular-nums text-emerald-400">00:30</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- نوار پیشرفت بمب ۳۰ ثانیه‌ای -->
+          <div class="w-full h-2 bg-slate-950/90 rounded-full overflow-hidden border border-slate-800/80">
+            <div id="timer-progress-bar" class="h-full bg-gradient-to-l from-emerald-400 to-cyan-400 transition-all duration-300" style="width: 100%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ناحیه اختصاصی هر یک از ۴ بازی -->
+      <div class="flex-1 flex flex-col justify-center py-1">
+
+        <!-- ۱. رابط کاربری کوییز بقا (۵ گزینه‌ای) -->
+        <div id="view-quiz" class="hidden flex flex-col gap-2.5">
+          <div class="glass-card rounded-2xl p-3.5 text-right space-y-2">
+            <div class="flex items-center justify-between">
+              <span id="quiz-category-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">🌍 ایران‌شناسی</span>
+              <span class="text-[10px] font-bold text-slate-400">۵ گزینه‌ای</span>
+            </div>
+            <h2 id="quiz-question-text" class="text-sm sm:text-base font-black text-white leading-relaxed min-h-[2.6rem]">
+              سوال در حال بارگذاری...
+            </h2>
+          </div>
+          <div id="quiz-options-grid" class="grid grid-cols-1 gap-1.5"></div>
+        </div>
+
+        <!-- ۲. رابط کاربری بمب کلمات دسته‌بندی‌شده -->
+        <div id="view-words" class="hidden flex flex-col gap-2">
+          <div class="glass-card rounded-2xl p-3 text-center space-y-2.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold text-slate-400">زنجیره کلمات اخیر:</span>
+              <div class="flex items-center gap-1.5">
+                <span id="word-lives-badge" class="px-2 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 font-black text-[10px]">❤️❤️❤️ ۳/۳</span>
+                <button id="word-hint-btn" type="button" class="px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 font-black text-[10px] transition active:scale-95 disabled:opacity-35">💡 راهنما</button>
+              </div>
+            </div>
+
+            <div id="word-chain-list" class="flex items-center justify-center flex-wrap gap-1.5 min-h-[2.2rem]"></div>
+
+            <div class="bg-slate-950/85 border border-slate-800 rounded-2xl p-3 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="text-right">
+                  <div class="text-[10px] text-slate-400 font-bold">حرف شروع:</div>
+                  <div class="text-[10px] text-emerald-400 font-semibold">از آخر قبلی</div>
+                </div>
+                <span id="word-required-letter" class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-slate-950 font-black text-2xl flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">خ</span>
+              </div>
+
+              <div class="h-9 w-px bg-slate-800"></div>
+
+              <div class="flex-1 text-right">
+                <div class="text-[10px] text-slate-400 font-bold">دسته‌بندی این نوبت:</div>
+                <div id="word-required-category" class="text-sm font-black text-cyan-300 mt-0.5">🍎 میوه و غذا</div>
+              </div>
+            </div>
+
+            <div id="word-inline-alert" class="hidden text-[11px] font-bold px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200"></div>
+
+            <form id="word-form" class="flex items-center gap-2 pt-0.5" autocomplete="off">
+              <input id="word-input" type="text" dir="rtl" placeholder="کلمه واقعی در این دسته بنویسید..." class="flex-1 bg-slate-950/90 border border-slate-700 focus:border-emerald-400 rounded-xl px-3.5 py-3 text-sm font-bold text-white outline-none transition" />
+              <button id="word-submit-btn" type="submit" class="px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shrink-0 transition active:scale-95">ثبت</button>
+            </form>
+            <p class="text-[10px] text-slate-400">فقط کلمات واقعی فرهنگ لغت قبول می‌شوند • خطا = ۲- ثانیه و کسر ۱ جان</p>
+          </div>
+        </div>
+
+        <!-- ۳. رابط کاربری ریاضی انفجاری -->
+        <div id="view-math" class="hidden flex flex-col gap-2">
+          <div class="glass-card rounded-2xl p-3.5 text-center">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[10px] font-bold text-amber-400">⚡ محاسبه ذهنی سریع</span>
+              <span id="math-level-badge" class="text-[10px] font-bold text-slate-400">سطح ۱</span>
+            </div>
+            <div id="math-expression" dir="ltr" class="text-3xl sm:text-4xl font-black text-white tracking-wider py-2">12 + 7 = ?</div>
+            <div id="math-input-display" dir="ltr" class="w-full h-12 rounded-xl bg-slate-950/90 border-2 border-slate-700 flex items-center justify-center text-2xl font-black text-cyan-300 tracking-widest">
+              <span class="text-slate-600 text-sm font-bold">پاسخ را وارد کنید</span>
+            </div>
+          </div>
+
+          <!-- کیبورد عددی موبایل -->
+          <div id="math-numpad" class="grid grid-cols-3 gap-1.5" dir="ltr">
+            <button type="button" data-key="1" class="numpad-btn py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-lg font-black text-white active:scale-95 transition">1</button>
+            <button type="button" data-key="2" class="numpad-btn py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-lg font-black text-white active:scale-95 transition">2</button>
+            <button type="button" data-key="3" class="numpad-btn py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-lg font-black text-white active:scale-95 transition">3</button>
+            <button type="button" data-key="4" class="numpad-btn py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-lg font-black text-white active:scale-95 transition">4</button>
+            <button type="button" data-key="5" class="numpad-btn py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-lg font-black text-white active:scale-95 transition">5</button>
+            <button type="button" data-key="6" class="numpad-btn py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-lg font-black text-white active:scale-95 transition">6</button>
+            <button type="button" data-key="7" class="numpad-btn py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-lg font-black text-white active:scale-95 transition">7</button>
+            <button type="button" data-key="8" class="numpad-btn py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-lg font-black text-white active:scale-95 transition">8</button>
+            <button type="button" data-key="9" class="numpad-btn py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-lg font-black text-white active:scale-95 transition">9</button>
+            <button type="button" data-key="clear" class="numpad-btn py-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-sm font-black text-rose-300 active:scale-95 transition">پاک</button>
+            <button type="button" data-key="0" class="numpad-btn py-3 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-lg font-black text-white active:scale-95 transition">0</button>
+            <button type="button" data-key="back" class="numpad-btn py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-base font-black text-amber-300 active:scale-95 transition">⌫</button>
+            <button type="button" data-key="submit" class="numpad-btn col-span-3 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-base font-black active:scale-95 transition">تایید پاسخ ✓</button>
+          </div>
+        </div>
+
+        <!-- ۴. رابط کاربری تله رنگ‌ها (استروپ) -->
+        <div id="view-stroop" class="hidden flex flex-col gap-3">
+          <div class="glass-card rounded-2xl p-5 text-center space-y-3">
+            <div id="stroop-instruction" class="inline-block px-3.5 py-1.5 rounded-full text-xs font-black bg-purple-500/20 text-purple-200 border border-purple-400/40">
+              🎨 رنگ نوشته کدام است؟
+            </div>
+            <div id="stroop-word" class="text-5xl font-black tracking-wide py-3 drop-shadow-md">قرمز</div>
+          </div>
+          <div id="stroop-buttons" class="grid grid-cols-5 gap-1.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ۳. توست بازخورد سریع ==================== -->
+    <div id="feedback-toast" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-emerald-500 text-slate-950 font-black text-xs shadow-xl shadow-emerald-500/30 flex items-center gap-1.5 whitespace-nowrap animate-pop">
+      <span id="feedback-toast-text">آفرین!</span>
+    </div>
+
+    <!-- ==================== ۴. مودال قوانین بازی ==================== -->
+    <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-md glass-card rounded-3xl p-5 border border-slate-700 shadow-2xl animate-pop">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-black text-white flex items-center gap-2"><span>📜</span><span>قوانین تورنمنت آرنا بقا</span></h3>
+          <button id="close-rules-btn" type="button" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+        </div>
+        <ul class="space-y-2 text-xs text-slate-300 leading-relaxed">
+          <li class="flex items-start gap-2"><span class="text-amber-400 font-black">💣</span><span><b>تایمر مشترک ۳۰ ثانیه‌ای:</b> در هر راند یک بمب ۳۰ ثانیه‌ای فعال می‌شود. با پاسخ درست، نوبت به نفر بعدی می‌رود اما <b>تایمر ریست نمی‌شود!</b></span></li>
+          <li class="flex items-start gap-2"><span class="text-rose-400 font-black">💥</span><span><b>حذف فوری:</b> هر بازیکنی که اشتباه پاسخ دهد یا تایمر ۳۰ ثانیه‌ای روی نوبت او به <code>00:00</code> برسد حذف شده و راند تمام می‌شود.</span></li>
+          <li class="flex items-start gap-2"><span class="text-emerald-400 font-black">🔤</span><span><b>بمب کلمات دسته‌بندی‌شده:</b> فقط کلمات واقعی فرهنگ لغت در دسته مشخص‌شده قبول می‌شوند. هر نوبت ۳ جان دارید و هر خطا ۲ ثانیه از بمب کم می‌کند.</span></li>
+          <li class="flex items-start gap-2"><span class="text-orange-400 font-black">🔥</span><span><b>کمبو و سرعت:</b> پاسخ‌های درست متوالی و سریع ضریب امتیاز شما را تا <b>×۳</b> بالا می‌برند.</span></li>
+          <li class="flex items-start gap-2"><span class="text-cyan-400 font-black">⚡</span><span><b>پاس بمب:</b> هر بازیکن فقط <b>۱ بار در کل مسابقه</b> می‌تواند بدون پاسخ دادن، بمب را به نفر بعدی پاس بدهد.</span></li>
+        </ul>
+        <button id="rules-ok-btn" type="button" class="mt-4 w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-sm transition">متوجه شدم!</button>
+      </div>
+    </div>
+
+    <!-- ==================== ۴.۵ مودال دعوت دوستان ==================== -->
+    <div id="invite-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-md glass-card rounded-3xl p-5 border border-cyan-500/40 shadow-2xl animate-pop space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-black text-white flex items-center gap-2"><span>🤝</span><span>دعوت دوستان به آرنا بقا</span></h3>
+          <button id="close-invite-btn" type="button" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+        </div>
+
+        <div class="bg-gradient-to-l from-cyan-500/15 to-emerald-500/15 border border-emerald-400/30 rounded-2xl p-3 text-center">
+          <div class="text-xs font-black text-emerald-300">🎁 پاداش روزانه دعوت دوستان</div>
+          <p class="text-[11px] text-slate-200 mt-1">با ارسال یا کپی لینک دعوت، <b class="text-amber-300">+۵۰ امتیاز</b> به رتبه شما اضافه می‌شود! (روزی ۱ بار)</p>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-[11px] font-bold text-slate-400">لینک دعوت اختصاصی شما:</label>
+          <div class="flex items-center gap-1.5">
+            <input id="invite-link-preview" type="text" readonly dir="ltr" class="flex-1 bg-slate-950/90 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300 outline-none" />
+            <button id="copy-invite-btn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-black text-white shrink-0 transition active:scale-95">📋 کپی</button>
+          </div>
+        </div>
+
+        <button id="send-telegram-invite-btn" type="button" class="w-full py-3 rounded-2xl bg-[#2aabee] hover:bg-sky-400 text-slate-950 font-black text-sm shadow-lg shadow-sky-500/20 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+          <span>✈️</span><span>ارسال مستقیم در تلگرام</span>
+        </button>
+
+        <details class="bg-slate-950/70 border border-slate-800 rounded-2xl p-2.5 text-right">
+          <summary class="text-[11px] font-bold text-slate-300 cursor-pointer select-none">⚙️ تنظیم یوزرنیم ربات و نام مینی‌اپ</summary>
+          <div class="mt-2.5 space-y-2">
+            <div class="grid grid-cols-2 gap-1.5" dir="ltr">
+              <input id="cfg-bot-username" type="text" placeholder="BotUsername" class="bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-xl px-2.5 py-2 text-xs text-white outline-none" />
+              <input id="cfg-app-shortname" type="text" placeholder="play" class="bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-xl px-2.5 py-2 text-xs text-white outline-none" />
+            </div>
+            <button id="save-bot-cfg-btn" type="button" class="w-full py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-black">ذخیره تنظیمات لینک</button>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- ==================== ۴.۶ مودال جدول امتیازات ==================== -->
+    <div id="leaderboard-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4">
+      <div class="w-full max-w-md max-h-[92dvh] glass-card rounded-3xl p-4 border border-amber-400/35 shadow-2xl animate-pop flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-black text-white flex items-center gap-2"><span>🏆</span><span>جدول امتیازات آرنا</span></h3>
+          <div class="flex items-center gap-1.5">
+            <button id="open-reset-confirm-btn" type="button" title="ریست آمار محلی" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-950 border border-slate-700 text-xs text-rose-300">🗑️</button>
+            <button id="close-leaderboard-btn" type="button" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1 bg-slate-950/85 p-1 rounded-xl border border-slate-800">
+          <button type="button" data-scope="global" class="lb-scope-btn py-1.5 rounded-lg text-xs font-black bg-cyan-500/20 text-cyan-300 border border-cyan-400/35 transition">🌍 لیگ آرنا</button>
+          <button type="button" data-scope="local" class="lb-scope-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">👥 بازیکنان دستگاه</button>
+        </div>
+
+        <div class="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+          <button type="button" data-filter="all" class="lb-filter-btn px-2.5 py-1 rounded-xl text-[11px] font-black bg-amber-500/20 text-amber-300 border border-amber-400/40 shrink-0">🏆 همه بازی‌ها</button>
+          <button type="button" data-filter="quiz" class="lb-filter-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-900 text-slate-400 border border-slate-800 shrink-0">🧠 کوییز</button>
+          <button type="button" data-filter="words" class="lb-filter-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-900 text-slate-400 border border-slate-800 shrink-0">🔤 بمب کلمات</button>
+          <button type="button" data-filter="math" class="lb-filter-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-900 text-slate-400 border border-slate-800 shrink-0">🔢 ریاضی</button>
+          <button type="button" data-filter="stroop" class="lb-filter-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-900 text-slate-400 border border-slate-800 shrink-0">🎨 تله رنگ‌ها</button>
+        </div>
+
+        <div id="lb-podium" class="grid grid-cols-3 gap-1.5 items-end pt-1"></div>
+        <div id="lb-list" class="flex-1 overflow-y-auto space-y-1.5 min-h-[120px] max-h-[32dvh] pr-0.5"></div>
+        <div id="lb-my-card" class="bg-slate-950/95 border border-cyan-500/40 rounded-2xl p-2.5 space-y-1.5"></div>
+      </div>
+    </div>
+
+    <!-- مودال تایید امن ریست آمار -->
+    <div id="reset-confirm-modal" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-xs glass-card rounded-3xl p-5 border border-rose-500/40 text-center space-y-3 animate-pop">
+        <div class="text-3xl">⚠️</div>
+        <h4 class="text-sm font-black text-white">پاک کردن آمار محلی؟</h4>
+        <p class="text-xs text-slate-300">تمام امتیازات ثبت‌شده روی این دستگاه پاک می‌شوند.</p>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="cancel-reset-btn" type="button" class="py-2.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold">انصراف</button>
+          <button id="confirm-reset-btn" type="button" class="py-2.5 rounded-xl bg-rose-500 text-white text-xs font-black">بله، پاک کن</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== ۵. مودال پایان راند و حذف بازیکن ==================== -->
+    <div id="round-end-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="w-full max-w-md glass-card rounded-3xl p-5 border border-rose-500/40 shadow-2xl animate-pop">
+        <div class="text-center">
+          <div id="elim-avatar" class="w-16 h-16 mx-auto rounded-2xl bg-rose-500/15 border-2 border-rose-500/50 flex items-center justify-center text-3xl mb-2">💥</div>
+          <span id="round-end-tag" class="inline-block text-[11px] font-black px-3 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 mb-1.5">پایان راند ۱</span>
+          <h3 id="elim-title" class="text-lg font-black text-white">بازیکن حذف شد!</h3>
+          <p id="elim-reason" class="text-xs text-rose-300 font-semibold mt-1">...</p>
+        </div>
+
+        <div id="elim-answer-box" class="mt-3.5 bg-slate-950/80 border border-slate-800 rounded-2xl p-3 text-right">
+          <div class="text-[10px] font-bold text-emerald-400 mb-0.5">✅ پاسخ صحیح:</div>
+          <div id="elim-correct-answer" class="text-sm font-black text-white">...</div>
+        </div>
+
+        <div class="mt-3.5">
+          <div class="text-[11px] font-bold text-slate-300 mb-1.5 flex items-center justify-between">
+            <span>بازماندگان راند بعدی:</span>
+            <span id="next-round-preview" class="text-cyan-400 font-black">راند ۲</span>
+          </div>
+          <div id="survivors-list-modal" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <button id="next-round-btn" type="button" class="mt-4 w-full py-3.5 rounded-2xl bg-gradient-to-l from-indigo-500 to-cyan-500 hover:brightness-110 text-slate-950 font-black text-sm shadow-lg shadow-cyan-500/20 transition active:scale-[0.98]">
+          شروع راند بعدی (۳۰ ثانیه جدید) ⬅️
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== ۶. صفحه قهرمانی ==================== -->
+    <section id="victory-screen" class="hidden flex-1 flex flex-col justify-between gap-3 py-1 animate-pop">
+      <div class="glass-card rounded-3xl p-5 text-center border border-amber-400/40 shadow-2xl">
+        <div class="inline-block text-[11px] font-black px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 mb-3">
+          👑 قهرمان بلامنازع آرنا بقا
+        </div>
+
+        <div class="w-24 h-24 mx-auto mb-2.5 rounded-3xl bg-gradient-to-br from-amber-400 to-orange-500 p-0.5 shadow-xl animate-trophy">
+          <div id="winner-avatar" class="w-full h-full bg-slate-950 rounded-[22px] flex items-center justify-center text-5xl">🏆</div>
+        </div>
+
+        <h2 id="winner-name" class="text-2xl font-black text-white">قهرمان</h2>
+        <p id="winner-subtitle" class="text-xs text-amber-300/90 font-semibold mt-1">...</p>
+
+        <div class="grid grid-cols-3 gap-2 mt-4">
+          <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-2">
+            <div id="stat-rounds" class="text-base font-black text-cyan-400">۳</div>
+            <div class="text-[10px] text-slate-400">راند بقا</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-2">
+            <div id="stat-correct" class="text-base font-black text-emerald-400">۵</div>
+            <div class="text-[10px] text-slate-400">پاسخ درست</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-2">
+            <div id="stat-earned-pts" class="text-base font-black text-amber-400">+۲۴۵</div>
+            <div class="text-[10px] text-slate-400">امتیاز کسب‌شده</div>
+          </div>
+        </div>
+
+        <div id="victory-score-breakdown" class="mt-3 bg-slate-950/80 border border-slate-800 rounded-2xl p-2.5 text-right text-[11px] space-y-1 text-slate-300"></div>
+
+        <div class="mt-3.5 text-right">
+          <div class="text-xs font-bold text-slate-300 mb-1.5">📊 رده‌بندی نهایی:</div>
+          <div id="final-standings-list" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pb-1">
+        <button id="play-again-btn" type="button" class="py-3 px-3 rounded-2xl bg-gradient-to-l from-emerald-500 to-teal-500 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/20 active:scale-95 transition">
+          🔄 بازی مجدد
+        </button>
+        <button id="victory-lb-btn" type="button" class="py-3 px-3 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-black text-xs sm:text-sm active:scale-95 transition">
+          🏆 جدول امتیازات
+        </button>
+        <button id="victory-invite-btn" type="button" class="py-3 px-3 rounded-2xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 font-black text-xs sm:text-sm active:scale-95 transition">
+          🤝 دعوت دوستان
+        </button>
+        <button id="share-result-btn" type="button" class="py-3 px-3 rounded-2xl bg-[#2aabee] hover:bg-sky-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-sky-500/20 active:scale-95 transition">
+          📤 اشتراک نتیجه
+        </button>
+      </div>
+    </section>
+
+    <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ==================== ۱. تنظیمات ثابت و اتصال ایمن به تلگرام ====================
+      const ROUND_DURATION = 30; // تایمر مشترک ۳۰ ثانیه‌ای برای هر راند
+      const DANGER_THRESHOLD = 10; // هشدار قرمز در ۱۰ ثانیه پایانی
+      const STORAGE_KEY_LB = 'arena_baqa_lb_v3';
+      const STORAGE_KEY_CFG = 'arena_baqa_cfg_v3';
+
+      function getTg() {
+        try {
+          return (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      const tg = getTg();
+
+      // بررسی پشتیبانی نسخه SDK تلگرام قبل از فراخوانی قابلیت‌های جدید
+      function canUseTgFeature(minVersion) {
+        try {
+          return Boolean(tg && typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast(minVersion));
+        } catch (e) {
+          return false;
+        }
+      }
+
+      try {
+        if (tg) {
+          if (typeof tg.ready === 'function') tg.ready();
+          if (typeof tg.expand === 'function') tg.expand();
+          if (canUseTgFeature('6.1')) {
+            if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#0b1120');
+            if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#0b1120');
+          }
+        }
+      } catch (e) {}
+
+      function haptic(type) {
+        try {
+          if (!canUseTgFeature('6.1') || !tg.HapticFeedback) return;
+          if (type === 'success' && typeof tg.HapticFeedback.notificationOccurred === 'function') {
+            tg.HapticFeedback.notificationOccurred('success');
+          } else if (type === 'error' && typeof tg.HapticFeedback.notificationOccurred === 'function') {
+            tg.HapticFeedback.notificationOccurred('error');
+          } else if (type === 'warning' && typeof tg.HapticFeedback.notificationOccurred === 'function') {
+            tg.HapticFeedback.notificationOccurred('warning');
+          } else if (typeof tg.HapticFeedback.impactOccurred === 'function') {
+            tg.HapticFeedback.impactOccurred('light');
+          }
+        } catch (e) {}
+      }
+
+      function savePersistent(key, obj) {
+        const str = JSON.stringify(obj);
+        try { localStorage.setItem(key, str); } catch (e) {}
+        try {
+          // قابلیت CloudStorage فقط از نسخه 6.9 به بعد تلگرام پشتیبانی می‌شود
+          if (canUseTgFeature('6.9') && tg.CloudStorage && typeof tg.CloudStorage.setItem === 'function' && str.length < 3900) {
+            tg.CloudStorage.setItem(key, str, function () {});
+          }
+        } catch (e) {}
+      }
+
+      function loadPersistentSync(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return fallback;
+      }
+
+      function syncFromTelegramCloud(key, onLoaded) {
+        try {
+          if (canUseTgFeature('6.9') && tg.CloudStorage && typeof tg.CloudStorage.getItem === 'function') {
+            tg.CloudStorage.getItem(key, function (err, val) {
+              if (!err && val) {
+                try {
+                  const parsed = JSON.parse(val);
+                  localStorage.setItem(key, val);
+                  onLoaded(parsed);
+                } catch (e) {}
+              }
+            });
+          }
+        } catch (e) {}
+      }
+
+      // ==================== ۲. موتور صوتی ایمن Web Audio API ====================
+      class AudioFX {
+        constructor() {
+          this.enabled = true;
+          this.ctx = null;
+        }
+        init() {
+          try {
+            if (!this.ctx) {
+              const Ctx = window.AudioContext || window.webkitAudioContext;
+              if (Ctx) this.ctx = new Ctx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(function () {});
+            }
+          } catch (e) {}
+        }
+        tone(freq, type, dur, vol, delay) {
+          if (!this.enabled) return;
+          this.init();
+          if (!this.ctx) return;
+          try {
+            const now = this.ctx.currentTime + (delay || 0);
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type || 'sine';
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(vol || 0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + (dur || 0.12));
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + (dur || 0.12));
+          } catch (e) {}
+        }
+        click() { this.tone(540, 'sine', 0.06, 0.08, 0); }
+        tick(urgent) {
+          if (urgent) this.tone(980, 'triangle', 0.055, 0.14, 0);
+          else this.tone(680, 'sine', 0.045, 0.07, 0);
+        }
+        success() {
+          this.tone(523.25, 'triangle', 0.11, 0.14, 0);
+          this.tone(659.25, 'triangle', 0.11, 0.14, 0.07);
+          this.tone(783.99, 'triangle', 0.18, 0.16, 0.14);
+        }
+        combo() {
+          this.tone(659.25, 'triangle', 0.09, 0.14, 0);
+          this.tone(880, 'triangle', 0.11, 0.15, 0.06);
+          this.tone(1174.66, 'triangle', 0.18, 0.16, 0.12);
+        }
+        error() {
+          this.tone(240, 'sawtooth', 0.13, 0.12, 0);
+          this.tone(185, 'sawtooth', 0.16, 0.12, 0.09);
+        }
+        boom() {
+          this.tone(175, 'sawtooth', 0.24, 0.18, 0);
+          this.tone(105, 'sawtooth', 0.38, 0.2, 0.14);
+        }
+        victory() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => this.tone(n, 'triangle', 0.24, 0.15, i * 0.11));
+        }
+      }
+      const sfx = new AudioFX();
+
+      // ==================== ۳. بانک ۲۱۰ سوال واقعی ۵ گزینه‌ای (۱۰ دسته × ۲۱ سوال) ====================
+      const QUIZ_BANK = [
+        // ۱. ایران‌شناسی و جغرافیا (۲۱)
+        ["بلندترین قله ایران کدام است؟", ["دماوند", "علم‌کوه", "سبلان", "دنا", "تفتان"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["پرآب‌ترین و طولانی‌ترین رودخانه ایران کدام است؟", ["کارون", "سفیدرود", "زاینده‌رود", "ارس", "کرخه"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["بزرگ‌ترین دریاچه جهان از نظر مساحت کدام است؟", ["دریای خزر", "دریاچه سوپریور", "دریاچه ویکتوریا", "دریاچه بایکال", "دریاچه ارومیه"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["پایتخت کشور استرالیا کدام شهر است؟", ["کانبرا", "سیدنی", "ملبورن", "بریزبن", "پرث"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["بزرگ‌ترین استان ایران از نظر مساحت کدام است؟", ["کرمان", "سیستان و بلوچستان", "خراسان رضوی", "اصفهان", "فارس"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["طولانی‌ترین رودخانه جهان کدام است؟", ["نیل", "آمازون", "یانگ‌تسه", "می‌سی‌سی‌پی", "دانوب"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["کوچک‌ترین کشور مستقل جهان از نظر مساحت کدام است؟", ["واتیکان", "موناکو", "سان مارینو", "لیختن‌اشتاین", "مالت"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["تنگه جبل‌الطارق کدام دو پهنه آبی را به هم وصل می‌کند؟", ["اقیانوس اطلس و مدیترانه", "دریای سرخ و اقیانوس هند", "خلیج فارس و دریای عمان", "دریای سیاه و مرمره", "دریای بالتیک و شمال"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["بزرگ‌ترین جزیره ایران در خلیج فارس کدام است؟", ["قشم", "کیش", "هرمز", "هنگام", "لاوان"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["کدام کشور به «سرزمین آفتاب تابان» شهرت دارد؟", ["ژاپن", "کره جنوبی", "چین", "تایلند", "نروژ"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["عمیق‌ترین دریاچه آب شیرین جهان کدام است؟", ["بایکال", "تانگانیکا", "سوپریور", "ویکتوریا", "میشیگان"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["میدان نقش جهان در کدام شهر ایران قرار دارد؟", ["اصفهان", "شیراز", "یزد", "تبریز", "کرمان"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["بزرگ‌ترین صحرای گرم جهان کدام است؟", ["صحرای بزرگ آفریقا", "کویر لوت", "صحرای گبی", "صحرای کالاهاری", "ربع الخالی"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["پایتخت کشور کانادا کدام شهر است؟", ["اتاوا", "تورنتو", "ونکوور", "مونترال", "کلگری"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["آبشار نیاگارا در مرز کدام دو کشور قرار دارد؟", ["آمریکا و کانادا", "برزیل و آرژانتین", "سوئیس و ایتالیا", "نروژ و سوئد", "فرانسه و اسپانیا"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["شهر باستانی «ارگ بم» در کدام استان ایران واقع شده است؟", ["کرمان", "یزد", "فارس", "خوزستان", "سیستان و بلوچستان"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["بزرگ‌ترین اقیانوس کره زمین کدام است؟", ["اقیانوس آرام", "اقیانوس اطلس", "اقیانوس هند", "اقیانوس منجمد شمالی", "اقیانوس منجمد جنوبی"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["کدام شهر ایران به «شهر بادگیرها» معروف است؟", ["یزد", "کاشان", "کرمان", "بندرعباس", "سمنان"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["رشته‌کوه آند در کدام قاره قرار دارد؟", ["آمریکای جنوبی", "آسیا", "اروپا", "آفریقا", "آمریکای شمالی"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["پایتخت کشور برزیل کدام شهر است؟", ["برازیلیا", "ریو دو ژانیرو", "سائوپائولو", "سالوادور", "فورتالزا"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+        ["دریاچه زریوار در کدام استان ایران قرار دارد؟", ["کردستان", "آذربایجان غربی", "لرستان", "گیلان", "مازندران"], 0, "🌍 ایران‌شناسی و جغرافیا"],
+
+        // ۲. تاریخ ایران و جهان (۲۱)
+        ["تخت جمشید (پارسه) به دستور کدام پادشاه هخامنشی بنیان‌گذاری شد؟", ["داریوش بزرگ", "کوروش بزرگ", "خشایارشا", "کمبوجیه", "اردشیر یکم"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["مخترع خط میخی کدام تمدن باستانی بود؟", ["سومریان", "مصریان باستان", "یونانیان", "رومیان", "فینیقی‌ها"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["بنیان‌گذار سلسله صفویه در ایران چه کسی بود؟", ["شاه اسماعیل یکم", "شاه عباس کبیر", "شاه طهماسب", "نادرشاه", "کریم‌خان زند"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["دیوار بزرگ چین بیشتر برای مقابله با حمله کدام اقوام ساخته شد؟", ["اقوام صحراگرد شمالی و مغول‌ها", "رومی‌ها", "سامورایی‌ها", "وایکینگ‌ها", "عثمانی‌ها"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["دانشمند ایرانی نویسنده کتاب «قانون در طب» کیست؟", ["ابوعلی سینا", "زکریای رازی", "ابوریحان بیرونی", "خوارزمی", "خواجه نصیرالدین طوسی"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["شهر باستانی «ماچو پیچو» یادگار کدام تمدن است؟", ["اینکاها", "مایاها", "آزتک‌ها", "رومی‌ها", "مصریان"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["کدام پادشاه ایرانی پس از شکست اشکانیان سلسله ساسانی را تاسیس کرد؟", ["اردشیر بابکان", "شاپور یکم", "خسرو انوشیروان", "بهرام گور", "یزدگرد"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["جنگ جهانی دوم در کدام سال میلادی به پایان رسید؟", ["۱۹۴۵", "۱۹۳۹", "۱۹۴۱", "۱۹۱۸", "۱۹۵۰"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["منشور حقوق بشر کوروش بزرگ در کدام شهر باستانی کشف شد؟", ["بابل", "شوش", "پاسارگاد", "همدان", "اصطخر"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["مدرسه دارالفنون در دوره قاجار به همت چه کسی تاسیس شد؟", ["امیرکبیر", "قائم‌مقام فراهانی", "عباس میرزا", "سپهسالار", "مصدق"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["کاشف الکل و اسید سولفوریک در تاریخ علم کیست؟", ["زکریای رازی", "ابن‌سینا", "جابر بن حیان", "بیرونی", "خیام"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["انقلاب کبیر فرانسه در چه سالی رخ داد؟", ["۱۷۸۹", "۱۷۷۶", "۱۸۱۵", "۱۸۴۸", "۱۶۸۸"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["پایتخت سلسله زندیه کدام شهر ایران بود؟", ["شیراز", "اصفهان", "تهران", "تبریز", "قزوین"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["اهرام سه‌گانه جیزه در نزدیکی کدام شهر قرار دارند؟", ["قاهره", "اسکندریه", "اقصر", "بغداد", "دمشق"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["نادرشاه افشار در کدام نبرد بزرگ هندوستان را فتح کرد؟", ["نبرد کرنال", "نبرد چالدران", "نبرد قادسیه", "نبرد نهاوند", "نبرد حران"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["کدام کاشف اروپایی در سال ۱۴۹۲ به قاره آمریکا رسید؟", ["کریستف کلمب", "واسکو دو گاما", "فردیناند ماژلان", "مارکو پولو", "جیمز کوک"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["اولین سلسله ایرانی که پس از ورود اسلام به ایران استقلال یافت کدام بود؟", ["طاهریان", "صفاریان", "سامانیان", "آل بویه", "غزنویان"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["پیمان ترکمانچای بین ایران و کدام کشور بسته شد؟", ["روسیه تزاری", "امپراتوری عثمانی", "بریتانیا", "فرانسه", "پرتغال"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["کتابخانه بزرگ اسکندریه در کدام کشور باستان قرار داشت؟", ["مصر", "یونان", "ایتالیا", "ترکیه", "سوریه"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["کدام دانشمند ایرانی محیط کره زمین را با دقت شگفت‌انگیزی محاسبه کرد؟", ["ابوریحان بیرونی", "خوارزمی", "ابن‌سینا", "ملاصدرا", "فارابی"], 0, "🏛️ تاریخ ایران و جهان"],
+        ["دیوار برلین در کدام سال میلادی فرو ریخت؟", ["۱۹۸۹", "۱۹۷۹", "۱۹۹۱", "۱۹۸۵", "۱۹۹۵"], 0, "🏛️ تاریخ ایران و جهان"],
+
+        // ۳. علوم، فیزیک و شیمی (۲۱)
+        ["نماد شیمیایی عنصر طلا در جدول تناوبی چیست؟", ["Au", "Ag", "Fe", "Pt", "Go"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["سرعت نور در خلأ تقریباً چقدر است؟", ["۳۰۰ هزار کیلومتر بر ثانیه", "۳۰ هزار کیلومتر بر ثانیه", "۳ میلیون کیلومتر بر ثانیه", "۱۵۰ هزار کیلومتر بر ثانیه", "۳۴۰ متر بر ثانیه"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["بیشترین گاز تشکیل‌دهنده جو کره زمین کدام است؟", ["نیتروژن", "اکسیژن", "کربن دی‌اکسید", "آرگون", "هیدروژن"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["الماس از اتم‌های خالص کدام عنصر تشکیل شده است؟", ["کربن", "سیلیسیم", "کلسیم", "گوگرد", "تیتانیوم"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["واحد اندازه‌گیری مقاومت الکتریکی چیست؟", ["اهم", "ولت", "آمپر", "وات", "ژول"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["تنها فلزی که در دمای اتاق به حالت مایع است کدام است؟", ["جیوه", "گالیوم", "سدیم", "برم", "سرب"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["عدد اتمی عنصر هیدروژن چند است؟", ["۱", "۲", "۴", "۶", "۸"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["واحد اندازه‌گیری نیرو در سیستم بین‌المللی (SI) چیست؟", ["نیوتن", "ژول", "پاسکال", "وات", "کیلوگرم"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["فرمول شیمیایی نمک خوراکی چیست؟", ["NaCl", "H2O", "CO2", "KCl", "NaOH"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["کدام دانشمند نظریه نسبیت عام و خاص را ارائه داد؟", ["آلبرت اینشتین", "ایزاک نیوتن", "نیکولا تسلا", "مایکل فارادی", "گالیله"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["pH آب خالص در دمای ۲۵ درجه سانتی‌گراد چقدر است؟", ["۷", "۰", "۵", "۱۰", "۱۴"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["کدام گاز مسئول اصلی اثر گلخانه‌ای انسانی در زمین است؟", ["کربن دی‌اکسید", "اکسیژن", "نیتروژن", "هلیوم", "نئون"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["نماد شیمیایی عنصر نقره چیست؟", ["Ag", "Au", "Si", "Sn", "Ar"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["قانون جاذبه عمومی توسط کدام دانشمند فرمول‌بندی شد؟", ["ایزاک نیوتن", "آلبرت اینشتین", "ارشمیدس", "پاسکال", "ماکسول"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["کدام ذره زیر‌اتمی دارای بار الکتریکی منفی است؟", ["الکترون", "پروتون", "نوترون", "فوتون", "پوزیترون"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["تبدیل مستقیم جامد به گاز چه نام دارد؟", ["تصعید", "ذوب", "تبخیر", "میعان", "انجماد"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["سبک‌ترین عنصر در جدول تناوبی کدام است؟", ["هیدروژن", "هلیوم", "لیتیوم", "کربن", "اکسیژن"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["واحد اندازه‌گیری فشار در فیزیک چیست؟", ["پاسکال", "نیوتن", "هرتز", "کولن", "تسلا"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["صوت در کدام محیط با سرعت بیشتری حرکت می‌کند؟", ["فولاد (جامد)", "آب (مایع)", "هوا (گاز)", "خلأ", "در همه یکسان است"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["کدام عنصر برای ساخت نیمه‌رساناها و تراشه‌های کامپیوتری حیاتی است؟", ["سیلیسیم", "آهن", "مس", "کلسیم", "پتاسیم"], 0, "🧪 علوم، فیزیک و شیمی"],
+        ["دمای جوش آب خالص در سطح دریا چند درجه سانتی‌گراد است؟", ["۱۰۰", "۹۰", "۸۰", "۱۲۰", "۲۱۲"], 0, "🧪 علوم، فیزیک و شیمی"],
+
+        // ۴. نجوم و فضا (۲۱)
+        ["کدام سیاره منظومه شمسی بیشترین تعداد قمر شناخته‌شده را دارد؟", ["زحل", "مشتری", "اورانوس", "نپتون", "مریخ"], 0, "🌌 نجوم و فضا"],
+        ["نزدیک‌ترین ستاره به کره زمین کدام است؟", ["خورشید", "پروکسیما قنطورس", "شباهنگ", "ستاره قطبی", "آلفا قنطورس"], 0, "🌌 نجوم و فضا"],
+        ["بزرگ‌ترین سیاره منظومه شمسی کدام است؟", ["مشتری", "زحل", "نپتون", "اورانوس", "زمین"], 0, "🌌 نجوم و فضا"],
+        ["کدام سیاره به «سیاره سرخ» معروف است؟", ["مریخ", "زهره", "عطارد", "مشتری", "زحل"], 0, "🌌 نجوم و فضا"],
+        ["اولین انسانی که روی کره ماه قدم گذاشت چه کسی بود؟", ["نیل آرمسترانگ", "یوری گاگارین", "باز آلدرین", "مایکل کالینز", "جان گلن"], 0, "🌌 نجوم و فضا"],
+        ["گرم‌ترین سیاره منظومه شمسی کدام است؟", ["زهره (ناهید)", "عطارد (تیر)", "مریخ", "مشتری", "زمین"], 0, "🌌 نجوم و فضا"],
+        ["نام کهکشان ما چیست؟", ["راه شیری", "آندرومدا", "مثلث", "کلاه‌مکزیکی", "گرداب"], 0, "🌌 نجوم و فضا"],
+        ["اولین انسانی که به فضا سفر کرد کیست؟", ["یوری گاگارین", "نیل آرمسترانگ", "آلن شپرد", "والنتینا ترشکوا", "الکسی لئونوف"], 0, "🌌 نجوم و فضا"],
+        ["کدام سیاره نزدیک‌ترین سیاره به خورشید است؟", ["عطارد", "زهره", "زمین", "مریخ", "پلوتو"], 0, "🌌 نجوم و فضا"],
+        ["بزرگ‌ترین قمر سیاره زحل چه نام دارد؟", ["تیتان", "اروپا", "گانیمد", "آیو", "فوبوس"], 0, "🌌 نجوم و فضا"],
+        ["نور خورشید تقریباً پس از چند دقیقه به زمین می‌رسد؟", ["۸ دقیقه", "۱ دقیقه", "۳۰ دقیقه", "۱ ساعت", "۱ ثانیه"], 0, "🌌 نجوم و فضا"],
+        ["تلسکوپ فضایی جیمز وب بیشتر در چه طول موجی رصد می‌کند؟", ["فروسرخ", "فرابنفش", "پرتو ایکس", "رادیویی", "پرتو گاما"], 0, "🌌 نجوم و فضا"],
+        ["کدام سیاره در جهت خلاف چرخش بیشتر سیارات دیگر به دور خود می‌چرخد؟", ["زهره", "مریخ", "مشتری", "عطارد", "نپتون"], 0, "🌌 نجوم و فضا"],
+        ["پدیده «خورشیدگرفتگی» زمانی رخ می‌دهد که کدام جرم بین خورشید و زمین قرار گیرد؟", ["ماه", "مریخ", "زهره", "عطارد", "شهاب‌سنگ"], 0, "🌌 نجوم و فضا"],
+        ["نزدیک‌ترین کهکشان مارپیچی بزرگ به راه شیری کدام است؟", ["آندرومدا", "مثلث", "ابر ماژلانی", "قنطورس A", "ورل‌پول"], 0, "🌌 نجوم و فضا"],
+        ["کدام سیاره به دلیل محور چرخش خوابیده (۹۸ درجه) به پهلو می‌چرخد؟", ["اورانوس", "نپتون", "زحل", "مشتری", "مریخ"], 0, "🌌 نجوم و فضا"],
+        ["بزرگ‌ترین قمر در کل منظومه شمسی کدام است؟", ["گانیمد", "تیتان", "ماه زمین", "اروپا", "کالیستو"], 0, "🌌 نجوم و فضا"],
+        ["سال نوری واحد اندازه‌گیری چیست؟", ["مسافت", "زمان", "سرعت", "درخشندگی", "جرم"], 0, "🌌 نجوم و فضا"],
+        ["بلندترین کوه شناخته‌شده در منظومه شمسی (المپوس مونس) روی کدام سیاره است؟", ["مریخ", "زمین", "زهره", "عطارد", "ماه"], 0, "🌌 نجوم و فضا"],
+        ["پلوتو در سال ۲۰۰۶ توسط اتحادیه بین‌المللی نجوم در چه رده‌ای قرار گرفت؟", ["سیاره کوتوله", "سیارک", "قمر", "ستاره کوتوله", "دنباله‌دار"], 0, "🌌 نجوم و فضا"],
+        ["کدام سیاره دارای معروف‌ترین و درخشان‌ترین سیستم حلقه‌ای است؟", ["زحل", "مشتری", "اورانوس", "نپتون", "مریخ"], 0, "🌌 نجوم و فضا"],
+
+        // ۵. زیست‌شناسی و طبیعت (۲۱)
+        ["کدام جانور پستاندار توانایی پرواز واقعی دارد؟", ["خفاش", "سنجاب پرنده", "پنگوئن", "شترمرغ", "پلاتی‌پوس"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["کدام عضو بدن وظیفه تولید صفرا و سم‌زدایی خون را دارد؟", ["کبد", "کلیه", "طحال", "معده", "ریه"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["تعداد استخوان‌های بدن یک انسان بالغ معمولاً چند عدد است؟", ["۲۰۶", "۳۰۰", "۱۸۰", "۲۵۰", "۱۵۶"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["کدام ویتامین در اثر تابش نور خورشید در پوست ساخته می‌شود؟", ["ویتامین D", "ویتامین C", "ویتامین B12", "ویتامین A", "ویتامین K"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["کدام گروه خونی به «دهنده عمومی» گلبول قرمز معروف است؟", ["O منفی", "AB مثبت", "A مثبت", "B منفی", "O مثبت"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["بزرگ‌ترین جانور زنده کره زمین کدام است؟", ["نهنگ آبی", "فیل آفریقایی", "کوسه نهنگ", "زرافه", "خرس قطبی"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["سریع‌ترین حیوان خشکی جهان کدام است؟", ["یوزپلنگ", "شیر", "غزال", "اسب اصیل", "گرگ"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["کدام اندامک سلولی به «نیروگاه سلول» معروف است؟", ["میتوکندری", "ریبوزوم", "لیزوزوم", "دستگاه گلژی", "هسته"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["گیاهان در فرآیند فتوسنتز کدام گاز را جذب می‌کنند؟", ["کربن دی‌اکسید", "اکسیژن", "نیتروژن", "متان", "هیدروژن"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["بزرگ‌ترین اندام بدن انسان کدام است؟", ["پوست", "کبد", "مغز", "روده‌ها", "ریه"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["اختاپوس (هشت‌پا) چند قلب دارد؟", ["۳ قلب", "۱ قلب", "۲ قلب", "۴ قلب", "۸ قلب"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["کدام پرنده می‌تواند به سمت عقب پرواز کند؟", ["مرغ مگس‌خوار", "عقاب", "پرستو", "جغد", "کبوتر"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["کمبود کدام ویتامین باعث بیماری اسکوروی (خونریزی لثه) می‌شود؟", ["ویتامین C", "ویتامین D", "ویتامین A", "ویتامین E", "ویتامین K"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["کدام هورمون قند خون بدن انسان را کاهش می‌دهد؟", ["انسولین", "آدرنالین", "گلوکاگون", "تیروکسین", "کورتیزول"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["بخش رنگی چشم انسان که اندازه مردمک را کنترل می‌کند چه نام دارد؟", ["عنبیه", "قرنیه", "شبکیه", "عدسی", "صلبیه"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["دلفین در کدام رده از جانوران قرار می‌گیرد؟", ["پستانداران", "ماهی‌ها", "خزندگان", "دوزیستان", "بی‌مهرگان"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["قلب انسان دارای چند حفره است؟", ["۴ حفره", "۲ حفره", "۳ حفره", "۵ حفره", "۶ حفره"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["کدام ماده سبز رنگ در برگ گیاهان نور خورشید را جذب می‌کند؟", ["کلروفیل", "هموگلوبین", "ملانین", "کلاژن", "کراتین"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["پروانه پیش از بالغ شدن در چه مرحله‌ای داخل پیله قرار می‌گیرد؟", ["شفیره", "لارو", "تخم", "نوزاد", "بذر"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["کدام جانور بیشترین طول عمر را در میان مهره‌داران دارد؟", ["کوسه گرینلند", "فیل", "طوطی", "شیر", "دلفین"], 0, "🧬 زیست‌شناسی و طبیعت"],
+        ["وظیفه اصلی گلبول‌های سفید خون چیست؟", ["دفاع در برابر میکروب‌ها", "حمل اکسیژن", "انعقاد خون", "هضم غذا", "تولید صفرا"], 0, "🧬 زیست‌شناسی و طبیعت"],
+
+        // ۶. ادبیات، فرهنگ و هنر (۲۱)
+        ["سراینده منظومه‌های «هفت‌پیکر» و «خسرو و شیرین» کیست؟", ["نظامی گنجوی", "فردوسی", "سعدی", "مولوی", "عطار"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["اثر معروف «گلستان» و «بوستان» متعلق به کدام شاعر است؟", ["سعدی شیرازی", "حافظ شیرازی", "فردوسی", "رودکی", "پروین اعتصامی"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["تابلوی معروف «مونالیزا» اثر کدام هنرمند دوره رنسانس است؟", ["لئوناردو داوینچی", "میکل‌آنژ", "ونسان ون گوگ", "پابلو پیکاسو", "رافائل"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["کتاب «کیمیاگر» اثر مشهور کدام نویسنده است؟", ["پائولو کوئلیو", "گابریل گارسیا مارکز", "ارنست همینگوی", "داستایوفسکی", "ویکتور هوگو"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["شاهنامه فردوسی در چه قالبی سروده شده است؟", ["مثنوی", "غزل", "قصیده", "رباعی", "قطعه"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["کتاب «منطق‌الطیر» اثر کدام عارف و شاعر ایرانی است؟", ["عطار نیشابوری", "مولوی", "سنایی", "حافظ", "جامی"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["نویسنده رمان مشهور «بینوایان» کیست؟", ["ویکتور هوگو", "بالزاک", "الکساندر دوما", "تولستوی", "چارلز دیکنز"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["تابلوی «شب پرستاره» اثر کدام نقاش معروف است؟", ["ونسان ون گوگ", "کلود مونه", "سالوادور دالی", "پیکاسو", "رامبراند"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["کدام شاعر ایرانی به «پدر شعر فارسی» معروف است؟", ["رودکی", "فردوسی", "حافظ", "سعدی", "خیام"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["نویسنده نمایشنامه «هملت» و «رومئو و ژولیت» کیست؟", ["ویلیام شکسپیر", "مولیر", "برنارد شاو", "چخوف", "سوفوکل"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["کتاب «شازده کوچولو» اثر کدام نویسنده فرانسوی است؟", ["آنتوان دو سنت اگزوپری", "ژول ورن", "آلبر کامو", "ویکتور هوگو", "امیل زولا"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["بنیان‌گذار شعر نو (نیمایی) در ایران کیست؟", ["نیما یوشیج", "سهراب سپهری", "احمد شاملو", "فروغ فرخزاد", "مهدی اخوان ثالث"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["نویسنده رمان «جنایت و مکافات» کیست؟", ["فئودور داستایوفسکی", "لئو تولستوی", "آنتون چخوف", "ماکسیم گورکی", "نیکلای گوگول"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["دیوان «شمس تبریزی» سروده کدام شاعر بزرگ است؟", ["مولوی", "حافظ", "سعدی", "عطار", "عراقی"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["مجسمه معروف «داوود» اثر کدام هنرمند ایتالیایی است؟", ["میکل‌آنژ", "داوینچی", "برنینی", "دوناتلو", "رودن"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["نویسنده رمان ایرانی «سووشون» کیست؟", ["سیمین دانشور", "جلال آل‌احمد", "محمود دولت‌آبادی", "صادق چوبک", "هوشنگ گلشیری"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["کدام شاعر ایرانی بیشتر به خاطر رباعیات فلسفی‌اش در جهان شناخته می‌شود؟", ["عمر خیام", "باباطاهر", "حافظ", "فردوسی", "نظامی"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["رمان «صد سال تنهایی» اثر کدام نویسنده کلمبیایی است؟", ["گابریل گارسیا مارکز", "پائولو کوئلیو", "خورخه لوئیس بورخس", "ماریو بارگاس یوسا", "ایزابل آلنده"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["کتاب «کلیدر» طولانی‌ترین رمان فارسی اثر کیست؟", ["محمود دولت‌آبادی", "بزرگ علوی", "جلال آل‌احمد", "احمد محمود", "عباس معروفی"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["کدام سبک نقاشی توسط پابلو پیکاسو و ژرژ براک پایه‌گذاری شد؟", ["کوبیسم", "امپرسیونیسم", "سوررئالیسم", "رئالیسم", "باروک"], 0, "📖 ادبیات، فرهنگ و هنر"],
+        ["مجموعه شعر «هشت کتاب» اثر کدام شاعر معاصر ایران است؟", ["سهراب سپهری", "فریدون مشیری", "هوشنگ ابتهاج", "قیصر امین‌پور", "اخوان ثالث"], 0, "📖 ادبیات، فرهنگ و هنر"],
+
+        // ۷. ورزش و فوتبال (۲۱)
+        ["کدام کشور بیشترین قهرمانی را در جام جهانی فوتبال مردان دارد؟", ["برزیل", "آلمان", "ایتالیا", "آرژانتین", "فرانسه"], 0, "⚽ ورزش و فوتبال"],
+        ["تعداد بازیکنان هر تیم داخل زمین در بسکتبال چند نفر است؟", ["۵ نفر", "۶ نفر", "۷ نفر", "۹ نفر", "۱۱ نفر"], 0, "⚽ ورزش و فوتبال"],
+        ["در شطرنج کدام مهره می‌تواند از روی مهره‌های دیگر بپرد؟", ["اسب", "فیل", "رخ", "وزیر", "شاه"], 0, "⚽ ورزش و فوتبال"],
+        ["بازی‌های المپیک باستانی در کدام کشور بنیان‌گذاری شد؟", ["یونان", "ایتالیا", "مصر", "فرانسه", "بریتانیا"], 0, "⚽ ورزش و فوتبال"],
+        ["کدام بازیکن فوتبال بیشترین توپ طلای جهان را کسب کرده است؟", ["لیونل مسی", "کریستیانو رونالدو", "میشل پلاتینی", "یوهان کرایف", "زین‌الدین زیدان"], 0, "⚽ ورزش و فوتبال"],
+        ["کدام باشگاه اروپایی بیشترین قهرمانی لیگ قهرمانان اروپا را دارد؟", ["رئال مادرید", "آث میلان", "بایرن مونیخ", "لیورپول", "بارسلونا"], 0, "⚽ ورزش و فوتبال"],
+        ["تعداد بازیکنان هر تیم داخل زمین در والیبال چند نفر است؟", ["۶ نفر", "۵ نفر", "۷ نفر", "۸ نفر", "۴ نفر"], 0, "⚽ ورزش و فوتبال"],
+        ["کدام کشور قهرمان جام جهانی فوتبال ۲۰۲۲ قطر شد؟", ["آرژانتین", "فرانسه", "کرواسی", "برزیل", "مراکش"], 0, "⚽ ورزش و فوتبال"],
+        ["رنگ ۵ حلقه پرچم المپیک شامل آبی، زرد، مشکی، سبز و کدام رنگ دیگر است؟", ["قرمز", "بنفش", "نارنجی", "سفید", "صورتی"], 0, "⚽ ورزش و فوتبال"],
+        ["مسافت استاندارد مسابقه دو ماراتن تقریباً چند کیلومتر است؟", ["۴۲ کیلومتر", "۲۱ کیلومتر", "۳۰ کیلومتر", "۵۰ کیلومتر", "۱۰ کیلومتر"], 0, "⚽ ورزش و فوتبال"],
+        ["کدام ورزشکار جامائیکایی رکورددار دو ۱۰۰ متر جهان است؟", ["یوسین بولت", "کارل لوئیس", "تایسون گی", "مایکل جانسون", "آسافا پاول"], 0, "⚽ ورزش و فوتبال"],
+        ["در فوتبال، مدت زمان هر نیمه وقت قانونی چند دقیقه است؟", ["۴۵ دقیقه", "۴۰ دقیقه", "۳۰ دقیقه", "۵۰ دقیقه", "۶۰ دقیقه"], 0, "⚽ ورزش و فوتبال"],
+        ["کدام ورزش به «ورزش اول» و ملی ایران در المپیک مشهور است؟", ["کشتی", "تکواندو", "وزنه‌برداری", "والیبال", "بسکتبال"], 0, "⚽ ورزش و فوتبال"],
+        ["تورنمنت تنیس «ویمبلدون» در کدام کشور برگزار می‌شود؟", ["انگلستان", "فرانسه", "آمریکا", "استرالیا", "اسپانیا"], 0, "⚽ ورزش و فوتبال"],
+        ["در بازی تنیس، امتیاز صفر با چه اصطلاحی بیان می‌شود؟", ["لاو (Love)", "زیرو (Zero)", "دوس (Deuce)", "اوت (Out)", "نت (Net)"], 0, "⚽ ورزش و فوتبال"],
+        ["کدام اسطوره بسکتبال با شماره ۲۳ در شیکاگو بولز به شهرت رسید؟", ["مایکل جردن", "لبرون جیمز", "کوبی برایانت", "شکیل اونیل", "استفن کری"], 0, "⚽ ورزش و فوتبال"],
+        ["تعداد خانه‌های صفحه شطرنج چند تاست؟", ["۶۴ خانه", "۳۲ خانه", "۴۸ خانه", "۱۰۰ خانه", "۸۱ خانه"], 0, "⚽ ورزش و فوتبال"],
+        ["کدام شناگر آمریکایی بیشترین مدال طلای تاریخ المپیک را دارد؟", ["مایکل فلپس", "مارک اسپیتز", "رایان لاکتی", "ایان تورپ", "کالب درسل"], 0, "⚽ ورزش و فوتبال"],
+        ["در فوتبال، گرفتن ۲ کارت زرد توسط یک بازیکن چه نتیجه‌ای دارد؟", ["کارت قرمز و اخراج", "ضربه پنالتی", "تذکر شفاهی", "تعویض اجباری", "جریمه ۵ دقیقه‌ای"], 0, "⚽ ورزش و فوتبال"],
+        ["اولین جام جهانی فوتبال در سال ۱۹۳۰ در کدام کشور برگزار شد؟", ["اروگوئه", "برزیل", "ایتالیا", "انگلستان", "فرانسه"], 0, "⚽ ورزش و فوتبال"],
+        ["رشته «تکواندو» خاستگاه کدام کشور است؟", ["کره جنوبی", "ژاپن", "چین", "تایلند", "ویتنام"], 0, "⚽ ورزش و فوتبال"],
+
+        // ۸. فناوری و کامپیوتر (۲۱)
+        ["واحد اصلی اندازه‌گیری فرکانس پردازنده‌ها (CPU) چیست؟", ["هرتز", "بایت", "پیکسل", "وات", "آمپر"], 0, "💻 فناوری و کامپیوتر"],
+        ["مخترع شبکه جهانی وب (World Wide Web) کیست؟", ["تیم برنرز لی", "بیل گیتس", "استیو جابز", "لری پیج", "مارک زاکربرگ"], 0, "💻 فناوری و کامپیوتر"],
+        ["نماد سیستم‌عامل متن‌باز لینوکس چه حیوانی است؟", ["پنگوئن", "روباه", "گربه", "عقاب", "دلفین"], 0, "💻 فناوری و کامپیوتر"],
+        ["کدام زبان نشانه‌گذاری برای ساخت اسکلت صفحات وب به کار می‌رود؟", ["HTML", "Python", "C++", "SQL", "Swift"], 0, "💻 فناوری و کامپیوتر"],
+        ["هر ۱ کیلوبایت در سیستم باینری برابر با چند بایت است؟", ["۱۰۲۴ بایت", "۱۰۰ بایت", "۵۱۲ بایت", "۲۵۶ بایت", "۲۰۴۸ بایت"], 0, "💻 فناوری و کامپیوتر"],
+        ["مخفف عبارت RAM در کامپیوتر چیست؟", ["حافظه با دسترسی تصادفی", "حافظه فقط خواندنی", "واحد پردازش مرکزی", "کارت گرافیک", "ذخیره‌ساز دائمی"], 0, "💻 فناوری و کامپیوتر"],
+        ["بنیان‌گذار پیام‌رسان تلگرام چه کسی است؟", ["پاول دورف", "مارک زاکربرگ", "جک دورسی", "ایلان ماسک", "جان کوم"], 0, "💻 فناوری و کامپیوتر"],
+        ["سیستم‌عامل اندروید توسط کدام شرکت توسعه داده می‌شود؟", ["گوگل", "اپل", "مایکروسافت", "سامسونگ", "متا"], 0, "💻 فناوری و کامپیوتر"],
+        ["کدام کلید ترکیبی در ویندوز برای کپی کردن متن استفاده می‌شود؟", ["Ctrl + C", "Ctrl + V", "Ctrl + X", "Ctrl + Z", "Ctrl + S"], 0, "💻 فناوری و کامپیوتر"],
+        ["پروتکل امن انتقال ابرمتن در وب کدام است؟", ["HTTPS", "FTP", "SMTP", "POP3", "SSH"], 0, "💻 فناوری و کامپیوتر"],
+        ["زبان برنامه‌نویسی پایتون (Python) توسط چه کسی ساخته شد؟", ["خیدو فان روسوم", "جیمز گاسلینگ", "برندن آیک", "بیارنه استروستروپ", "لینوس توروالدز"], 0, "💻 فناوری و کامپیوتر"],
+        ["واحد کوچک‌ترین داده در کامپیوتر (۰ یا ۱) چه نام دارد؟", ["بیت", "بایت", "پیکسل", "کد", "هرتز"], 0, "💻 فناوری و کامپیوتر"],
+        ["کدام شرکت سازنده گوشی‌های آیفون است؟", ["اپل", "گوگل", "سامسونگ", "سونی", "شیائومی"], 0, "💻 فناوری و کامپیوتر"],
+        ["کدام زبان برنامه‌نویسی به صورت بومی داخل تمام مرورگرهای وب اجرا می‌شود؟", ["JavaScript", "C#", "Ruby", "Go", "PHP"], 0, "💻 فناوری و کامپیوتر"],
+        ["مخفف هوش مصنوعی به انگلیسی چیست؟", ["AI", "VR", "AR", "IoT", "UI"], 0, "💻 فناوری و کامپیوتر"],
+        ["کدام قطعه کامپیوتر مسئول رندر کردن تصاویر و بازی‌های سه‌بعدی است؟", ["GPU (کارت گرافیک)", "HDD", "PSU", "NIC", "BIOS"], 0, "💻 فناوری و کامپیوتر"],
+        ["اولین پیام متنی یا ایمیل در کدام شبکه پیشگام اینترنت ارسال شد؟", ["آرپانت (ARPANET)", "تلگراف", "فایبرنت", "استارلینک", "اترنت"], 0, "💻 فناوری و کامپیوتر"],
+        ["پسوند فایل‌های فشرده استاندارد کدام است؟", [".zip", ".mp3", ".png", ".pdf", ".txt"], 0, "💻 فناوری و کامپیوتر"],
+        ["کدام فناوری برای اتصال بی‌سیم کوتاه‌برد هدفون و موبایل به کار می‌رود؟", ["بلوتوث", "اترنت", "HDMI", "فیبر نوری", "USB"], 0, "💻 فناوری و کامپیوتر"],
+        ["مخفف URL در آدرس وب‌سایت‌ها به چه معناست؟", ["مکان‌یاب یکنواخت منبع", "زبان برنامه‌نویسی وب", "شبکه محلی کاربر", "رمزنگاری ایمن", "سرور اصلی"], 0, "💻 فناوری و کامپیوتر"],
+        ["کدام شرکت موتور جستجوی گوگل را در سال ۱۹۹۸ تاسیس کرد؟", ["لری پیج و سرگئی برین", "بیل گیتس و پل آلن", "استیو جابز و وزنیاک", "جف بزوس", "ایلان ماسک"], 0, "💻 فناوری و کامپیوتر"],
+
+        // ۹. سینما، موسیقی و سرگرمی (۲۱)
+        ["کدام فیلم ایرانی اولین اسکار بهترین فیلم غیرانگلیسی‌زبان را برد؟", ["جدایی نادر از سیمین", "فروشنده", "بچه‌های آسمان", "طعم گیلاس", "درباره الی"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["کدام ساز موسیقی به «سلطان سازها» شهرت دارد؟", ["پیانو", "ویولن", "گیتار", "سنتور", "تار"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["کارگردان فیلم‌های «اینسپشن» و «اوپنهایمر» کیست؟", ["کریستوفر نولان", "استیون اسپیلبرگ", "مارتین اسکورسیزی", "کوئنتین تارانتینو", "جیمز کامرون"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["جایزه معتبر «نخل طلا» در کدام جشنواره سینمایی اهدا می‌شود؟", ["جشنواره کن", "جشنواره ونیز", "جشنواره برلین", "اسکار", "گلدن گلوب"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["پرفروش‌ترین فیلم تاریخ سینما (بدون تعدیل تورم) کدام است؟", ["آواتار", "تایتانیک", "انتقام‌جویان: پایان بازی", "جنگ ستارگان", "پارک ژوراسیک"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["ساز سنتی ایرانی «سنتور» در کدام دسته سازها قرار می‌گیرد؟", ["زهی مضرابی", "بادی", "کوبه‌ای", "زهی آرشه‌ای", "الکترونیک"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["کارگردان ایرانی برنده نخل طلای کن برای فیلم «طعم گیلاس» کیست؟", ["عباس کیارستمی", "اصغر فرهادی", "مجید مجیدی", "بهرام بیضایی", "داریوش مهرجویی"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["شخصیت کارتونی «میکی ماوس» نماد کدام استودیوی انیمیشن است؟", ["دیزنی", "پیکسار", "دریم‌ورکس", "جیبلی", "وارنر"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["آهنگساز نابغه آلمانی که «سمفونی نهم» را در ناشنوایی کامل نوشت کیست؟", ["بتهوون", "موتزارت", "باخ", "شوپن", "ویوالدی"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["در مجموعه فیلم‌های «هری پاتر»، نام مدرسه جادوگری چیست؟", ["هاگوارتز", "نارنیا", "موردور", "گاتهام", "پاندورا"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["ساز ویولن به طور استاندارد چند سیم دارد؟", ["۴ سیم", "۶ سیم", "۵ سیم", "۳ سیم", "۸ سیم"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["کدام بازی ویدیویی پرفروش‌ترین بازی تاریخ جهان محسوب می‌شود؟", ["ماینکرفت (Minecraft)", "تتریس", "GTA V", "فیفا", "فورتنایت"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["شخصیت ابرقهرمان «بتمن» از کدام شهر خیالی محافظت می‌کند؟", ["گاتهام", "متروپلیس", "نیویورک", "واکاندا", "آتلانتیس"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["مجموعه فیلم «ارباب حلقه‌ها» توسط کدام کارگردان ساخته شد؟", ["پیتر جکسون", "جورج لوکاس", "ریدلی اسکات", "جیمز کامرون", "تیم برتون"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["تعداد نت‌های اصلی موسیقی در یک اکتاو چند عدد است؟", ["۷ نت", "۵ نت", "۶ نت", "۹ نت", "۱۲ نت"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["انیمیشن «شهر اشباح» (Spirited Away) اثر کدام کارگردان ژاپنی است؟", ["هایائو میازاکی", "آکیرا کوروساوا", "ماکوتو شینکای", "ساتوشی کن", "ایسائو تاکاهاتا"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["کدام بازیگر نقش «جک اسپارو» را در دزدان دریایی کارائیب بازی کرد؟", ["جانی دپ", "لئوناردو دی‌کاپریو", "برد پیت", "تام کروز", "اورلاندو بلوم"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["ساز «تنبک» یا ضرب در کدام خانواده سازها قرار دارد؟", ["کوبه‌ای", "بادی", "زهی", "شستی‌دار", "آرشه‌ای"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["سریال محبوب «بازی تاج‌وتخت» بر اساس کتاب‌های کدام نویسنده ساخته شد؟", ["جورج آر. آر. مارتین", "جی. آر. آر. تالکین", "جی. کی. رولینگ", "استیون کینگ", "دن براون"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["جشنواره فیلم فجر هر ساله در کدام ماه در ایران برگزار می‌شود؟", ["بهمن", "آبان", "فروردین", "تیر", "اسفند"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+        ["کدام ساز بادی از جنس برنج در موسیقی جاز بسیار محبوب است؟", ["ساکسیفون", "نی", "فلوت", "کلارینت", "تار"], 0, "🎬 سینما، موسیقی و سرگرمی"],
+
+        // ۱۰. اطلاعات عمومی و چیستان (۲۱)
+        ["اگر در مسابقه دو از نفر دوم سبقت بگیرید، نفر چندم می‌شوید؟", ["نفر دوم", "نفر اول", "نفر سوم", "نفر چهارم", "نفر آخر"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["کدام رنگ در بالاترین قوس رنگین‌کمان قرار می‌گیرد؟", ["قرمز", "بنفش", "آبی", "زرد", "سبز"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["یک سال کبیسه چند روز دارد؟", ["۳۶۶ روز", "۳۶۵ روز", "۳۶۴ روز", "۳۶۰ روز", "۳۶۷ روز"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["واحد پول رسمی کشور ژاپن چیست؟", ["ین", "یوان", "وون", "بات", "روپیه"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["از ترکیب دو رنگ اصلی آبی و زرد چه رنگی به دست می‌آید؟", ["سبز", "بنفش", "نارنجی", "قهوه‌ای", "خاکستری"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["یک دوجین برابر با چند عدد است؟", ["۱۲ عدد", "۱۰ عدد", "۶ عدد", "۲۴ عدد", "۱۵ عدد"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["کدام ماه سال میلادی کمترین تعداد روز را دارد؟", ["فوریه", "ژانویه", "آوریل", "ژوئن", "دسامبر"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["چند رنگ اصلی در مدل رنگی نقاشی (RYB) وجود دارد؟", ["۳ رنگ", "۴ رنگ", "۵ رنگ", "۶ رنگ", "۷ رنگ"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["مجموع زوایای داخلی یک مثلث چند درجه است؟", ["۱۸۰ درجه", "۳۶۰ درجه", "۹۰ درجه", "۲۷۰ درجه", "۱۲۰ درجه"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["در چراغ راهنمایی و رانندگی، کدام رنگ در بالاترین قسمت قرار دارد؟", ["قرمز", "زرد", "سبز", "آبی", "نارنجی"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["یک ساعت برابر با چند ثانیه است؟", ["۳۶۰۰ ثانیه", "۶۰۰ ثانیه", "۱۲۰۰ ثانیه", "۱۸۰۰ ثانیه", "۶۰ ثانیه"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["واحد پول مشترک بیشتر کشورهای اتحادیه اروپا چیست؟", ["یورو", "پوند", "فرانک", "دلار", "کرون"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["کدام فلز رسانای اصلی سیم‌های برق خانگی است؟", ["مس", "آهن", "سرب", "روی", "قلع"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["آن چیست که هرچه از آن بردارید بزرگ‌تر می‌شود؟", ["چاله", "کوه", "ابر", "سایه", "آتش"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["بزرگ‌ترین واحد اندازه‌گیری طول در گزینه‌های زیر کدام است؟", ["کیلومتر", "متر", "سانتی‌متر", "میلی‌متر", "دسی‌متر"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["پدر مریم ۵ دختر دارد: نانا، نه‌نه، نینی، نونو. اسم دختر پنجم چیست؟", ["مریم", "نه‌نا", "نونو۲", "سارا", "ندا"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["کدام جهت جغرافیایی روبه‌روی شمال قرار دارد؟", ["جنوب", "شرق", "غرب", "شمال شرقی", "جنوب غربی"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["تعداد قاره‌های کره زمین به طور رایج چند قاره است؟", ["۷ قاره", "۵ قاره", "۶ قاره", "۸ قاره", "۴ قاره"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["کدام زبان بیشترین تعداد گویشور بومی (زبان مادری) را در جهان دارد؟", ["چینی ماندارین", "انگلیسی", "اسپانیایی", "هندی", "عربی"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["آن چیست که مال شماست اما دیگران بیشتر از خودتان از آن استفاده می‌کنند؟", ["نام شما", "گوشی شما", "کیف پول", "کلید خانه", "لباس شما"], 0, "💡 اطلاعات عمومی و چیستان"],
+        ["در سیستم اعداد رومی، حرف X نشان‌دهنده کدام عدد است؟", ["۱۰", "۵", "۵۰", "۱۰۰", "۱۰۰۰"], 0, "💡 اطلاعات عمومی و چیستان"]
+      ];
+
+      // ==================== ۴. فرهنگ لغت دسته‌بندی‌شده فارسی (۵ دسته) ====================
+      const WORD_CATEGORIES = {
+        food: {
+          id: 'food',
+          label: '🍎 میوه و غذا',
+          words: [
+            "آبگوشت", "آش", "آش رشته", "آلبالو", "انار", "انگور", "انبه", "انجیر", "آلو", "آلوچه", "ازگیل", "املت", "اکبرجوجه", "آبمیوه", "اسفناج", "اسپاگتی",
+            "بادام", "بادمجان", "باقلا", "باقالی پلو", "باقلوا", "بامیه", "بستنی", "برنج", "برگر", "بربری", "به", "بیسکویت", "بروکلی", "بلوبری", "بوقلمون",
+            "پرتقال", "پسته", "پیاز", "پیتزا", "پاستا", "پنیر", "پلو", "پودینگ", "پفک", "پیراشکی", "پوره",
+            "توت", "توت فرنگی", "تمشک", "تربچه", "ترشی", "تخم مرغ", "ته چین", "تهدیگ", "تن ماهی", "تیرامیسو", "تاکو", "تره", "تخمه",
+            "ثعلب", "جگر", "جوجه", "جوجه کباب", "جعفری", "جو",
+            "چای", "چلوکباب", "چلوگوشت", "چغندر", "چیپس", "چیزبرگر", "چیزکیک", "چاقاله", "چنجه",
+            "حلوا", "حلیم", "حمص", "حبوبات",
+            "خیار", "خرما", "خربزه", "خورشت", "خامه", "خاویار", "خرمالو", "خمیر",
+            "دلمه", "دوغ", "دونات", "دیزی", "دارچین", "دمپختک", "دسر", "ذرت",
+            "رازیانه", "ریواس", "رولت", "رست بیف", "رشته پلو", "ریحان", "رب انار", "رنگینک",
+            "زردآلو", "زرشک", "زرشک پلو", "زیتون", "زنجبیل", "زعفران", "زولبیا", "زیره",
+            "ژامبون", "ژله", "ژلاتین",
+            "سیب", "سیب زمینی", "سبزی پلو", "سمنو", "سوشی", "سوپ", "ساندویچ", "سالاد", "سیر", "سماق", "سرکه", "سوهان", "سنگک", "سوسیس", "استیک", "سمبوسه",
+            "شیر", "شیرینی", "شیربرنج", "شله زرد", "شلیل", "شاه توت", "شلغم", "شربت", "شکر", "شنیسل", "شوید", "شامی", "شکلات",
+            "صبحانه", "طالبی", "ترخون", "عسل", "عدس", "عدس پلو", "عناب", "غوره", "غذا",
+            "فسنجان", "فلافل", "فندق", "فلفل", "فالوده", "فرنی", "فطیر", "فیله",
+            "قورمه سبزی", "قرمه سبزی", "قیمه", "قند", "قهوه", "قارچ", "قطاب", "قلیه ماهی", "قیسی", "قره قروت",
+            "کباب", "کوفته", "کوکو", "کیک", "کلوچه", "کیوی", "کرفس", "کلم", "کاهو", "کدو", "کشک", "کشمش", "کره", "کاچی", "کله پاچه", "کالباس", "کاپوچینو", "کاکائو", "کروسان", "کنجد", "کمپوت",
+            "گوجه", "گلابی", "گیلاس", "گردو", "گندم", "گوشت", "گز", "گلاب", "گریپ فروت", "گشنیز", "گل کلم",
+            "لوبیا", "لیمو", "لازانیا", "لواشک", "لپه", "لواش",
+            "ماست", "ماهی", "ماهیچه", "موز", "مرغ", "مربا", "ماکارونی", "میرزاقاسمی", "میگو", "موسیر", "مویز", "مسقطی", "موهیتو", "ماش",
+            "نان", "نارنگی", "نارگیل", "نارنج", "نخود", "نعناع", "نوشابه", "نبات", "نودل", "ناگت", "نوتلا", "نسکافه", "نرگسی",
+            "وافل", "ویفر", "والک", "وانیل", "ولیک",
+            "هندوانه", "هلو", "هویج", "هل", "همبرگر", "هات داگ", "هلیم",
+            "یتیمچه", "یخ در بهشت", "یوخه"
+          ]
+        },
+        animal: {
+          id: 'animal',
+          label: '🦁 حیوانات',
+          words: [
+            "آهو", "اسب", "اردک", "الاغ", "افعی", "اختاپوس", "آلپاکا", "ایگوانا", "آناکوندا",
+            "ببر", "بز", "بزغاله", "بره", "بوقلمون", "بلبل", "بوفالو", "بزمجه", "بید", "بلدرچین", "بوزینه",
+            "پلنگ", "پروانه", "پنگوئن", "پاندا", "پشه", "پلاتیپوس", "پرستو", "پلیکان", "پیتون", "پوما", "پیرانا",
+            "تمساح", "توله", "تشی", "تازی", "تذرو", "توتیا", "تارانتولا",
+            "جغد", "جوجه", "جیرجیرک", "جگوار", "جیبون",
+            "چیتا", "چلچله", "چکاوک", "حلزون", "حواصیل", "حشره",
+            "خرس", "خرگوش", "خروس", "خفاش", "خوک", "خوکچه", "خرچنگ", "خرمگس",
+            "دلفین", "دایناسور", "دارکوب", "دراج", "درنا",
+            "راسو", "روباه", "رتیل", "راکون", "رودک",
+            "زرافه", "زنبور", "زالو", "زاغ", "زاغچه",
+            "سگ", "سمور", "سنجاب", "سنجاقک", "سوسک", "سوسمار", "سهره", "سار", "سمندر", "ساردین", "سالمون",
+            "شیر", "شتر", "شترمرغ", "شغال", "شاهین", "شپش", "شته", "شامپانزه", "شب پره",
+            "صدف", "طوطی", "طاووس", "عقاب", "عقرب", "عنکبوت", "عندلیب", "غزال", "غاز", "غوک",
+            "فیل", "فک", "فلامینگو", "فنچ", "فاخته",
+            "قو", "قورباغه", "قناری", "قاطر", "قرقاول", "قرقی", "قوچ", "قزل آلا",
+            "کبوتر", "کلاغ", "کوسه", "کانگورو", "کرگدن", "کرکس", "کفتار", "کرم", "کفشدوزک", "کوالا", "کبک", "کاکادو", "کروکودیل", "کپور",
+            "گربه", "گرگ", "گاو", "گوساله", "گوسفند", "گوزن", "گورخر", "گورکن", "گوریل", "گنجشک", "گراز", "گاومیش", "گکو",
+            "لک لک", "لاک پشت", "لاما", "لمور", "لابستر",
+            "مار", "مارمولک", "ماهی", "موش", "میمون", "مورچه", "ملخ", "مگس", "مرغ", "مرغابی", "ماموت", "میش", "مرجان", "مینا", "مارماهی",
+            "نهنگ", "وال", "وشق", "وزغ", "ومبت", "ورل",
+            "هشت پا", "هدهد", "هما", "هزارپا", "همستر", "هاسکی",
+            "یوزپلنگ", "یاکریم", "یوز", "یاک"
+          ]
+        },
+        place: {
+          id: 'place',
+          label: '🌍 شهر و کشور',
+          words: [
+            "ایران", "اصفهان", "اهواز", "اردبیل", "ارومیه", "اراک", "آبادان", "ابهر", "آمل", "انزلی", "آستارا", "ایلام", "آلمان", "ایتالیا", "اسپانیا", "انگلیس", "انگلستان", "آمریکا", "استرالیا", "آرژانتین", "اتریش", "افغانستان", "آذربایجان", "ارمنستان", "اندونزی", "اوکراین", "ازبکستان", "اردن", "امارات", "آتن", "آمستردام", "استانبول", "آنکارا", "آنتالیا", "اتاوا", "اسلو", "ایسلند",
+            "بابل", "بابلسر", "بندرعباس", "بوشهر", "بیرجند", "بجنورد", "بم", "بروجرد", "بهبهان", "بناب", "بانه", "برزیل", "بلژیک", "بلغارستان", "بنگلادش", "بولیوی", "برلین", "بارسلونا", "بیروت", "بغداد", "باکو", "بانکوک", "بوستون", "بروکسل",
+            "پاریس", "پرتغال", "پاکستان", "پرو", "پاناما", "پراگ", "پاکدشت", "پاوه", "پردیس", "پکن", "پرث",
+            "تهران", "تبریز", "تنکابن", "تفرش", "تویسرکان", "تایباد", "ترکیه", "تایلند", "تونس", "تاجیکستان", "ترکمنستان", "تایوان", "توکیو", "تورنتو", "تگزاس", "تفلیس",
+            "جهرم", "جیرفت", "جلفا", "جویبار", "جاجرم", "جامائیکا", "جاکارتا", "جده",
+            "چالوس", "چابهار", "چناران", "چین", "چک", "چاد", "حلب", "حویزه",
+            "خرم آباد", "خوی", "خوزستان", "خراسان", "خمین", "خوانسار", "خاش", "خارک", "خلخال", "خارطوم",
+            "دماوند", "دزفول", "دامغان", "داراب", "درگز", "دورود", "دهلران", "دبی", "دوحه", "دمشق", "دهلی", "دانمارک", "دوشنبه", "دالاس", "دوبلین",
+            "رشت", "رامسر", "رفسنجان", "رودسر", "رودبار", "ری", "روسیه", "رومانی", "رم", "ریاض", "ریو", "رتردام",
+            "زنجان", "زاهدان", "زابل", "زرند", "زاگرب", "زوریخ", "زیمبابوه", "زامبیا",
+            "ژاپن", "ژنو", "ژوهانسبورگ",
+            "ساری", "سمنان", "سنندج", "ساوه", "سبزوار", "سیرجان", "سقز", "سراب", "سلماس", "سردشت", "سوادکوه", "سوئیس", "سوئد", "سوریه", "سنگاپور", "سودان", "سومالی", "سنگال", "سیدنی", "سئول", "سمرقند",
+            "شیراز", "شاهرود", "شهرکرد", "شوش", "شوشتر", "شیرگاه", "شیروان", "شهریار", "شیکاگو", "شانگهای", "شیلی",
+            "صومعه سرا", "صحنه", "صربستان", "صنعا", "صوفیه",
+            "طالقان", "طبس", "طرقبه", "طوس", "طرابلس",
+            "عسلویه", "عراق", "عربستان", "عمان", "عدن", "غزه", "غنا",
+            "فومن", "فسا", "فیروزآباد", "فیروزکوه", "فریدن", "فردوس", "فرانسه", "فنلاند", "فیلیپین", "فلورانس", "فرانکفورت",
+            "قم", "قزوین", "قشم", "قائم شهر", "قوچان", "قصرشیرین", "قروه", "قطر", "قبرس", "قزاقستان", "قرقیزستان", "قاهره", "قندهار",
+            "کرج", "کرمان", "کرمانشاه", "کاشان", "کیش", "کازرون", "کاشمر", "کنگان", "کلاردشت", "کانادا", "کره", "کلمبیا", "کوبا", "کویت", "کرواسی", "کنیا", "کابل", "کراچی", "کپنهاگ", "کیوتو", "کالیفرنیا", "کیف",
+            "گرگان", "گنبد", "گچساران", "گرمسار", "گلپایگان", "گناوه", "گیلان", "گرجستان", "گینه", "گواتمالا", "گلاسگو",
+            "لاهیجان", "لنگرود", "لار", "لردگان", "لرستان", "لندن", "لیسبون", "لیون", "لبنان", "لیبی", "لهستان", "لوکزامبورگ", "لیما",
+            "مشهد", "ملایر", "مراغه", "مرند", "مهاباد", "مریوان", "میانه", "میبد", "مهریز", "مازندران", "ماهشهر", "میناب", "محلات", "مصر", "مکزیک", "مالزی", "مراکش", "مجارستان", "مغولستان", "مالت", "مادرید", "میلان", "مسکو", "مونیخ", "ملبورن", "مونترال", "میامی", "مکه", "مدینه", "مسقط", "مومبای",
+            "نیشابور", "نجف آباد", "نوشهر", "نور", "نکا", "نهاوند", "نطنز", "نایین", "نروژ", "نیجریه", "نیوزیلند", "نپال", "نیویورک", "نجف", "ناپل", "نیس",
+            "ورامین", "ونیز", "وین", "واشنگتن", "ونزوئلا", "ویتنام", "ورشو", "ونکوور", "واتیکان", "ولز", "والنسیا",
+            "همدان", "هرمز", "هرمزگان", "هشتگرد", "هشترود", "هند", "هندوستان", "هلند", "هامبورگ", "هلسینکی", "هانوی", "هرات", "هنگ کنگ", "هیوستون",
+            "یزد", "یاسوج", "یونان", "یمن", "یوکوهاما", "یورک"
+          ]
+        },
+        object: {
+          id: 'object',
+          label: '🎒 اشیاء و وسایل',
+          words: [
+            "آینه", "اتو", "آبکش", "آبپاش", "اجاق", "آجر", "استکان", "آسانسور", "النگو", "انگشتر", "آنتن", "اره", "آمپول", "آبگرمکن", "اسپیکر", "اسکوتر", "آلبوم", "ابزار", "ارگ",
+            "بالش", "بطری", "بیل", "بشقاب", "بخاری", "برس", "بوق", "بند", "بادبزن", "بادکنک", "بارانی", "باتری", "بوم", "بیسیم", "بلندگو",
+            "پرده", "پنجره", "پتو", "پالتو", "پیراهن", "پریز", "پیچ", "پیچ گوشتی", "پاک کن", "پرگار", "پلوپز", "پنکه", "پادری", "پلاک", "پاوربانک", "پرینتر", "پیانو", "پوتین",
+            "تلفن", "تلویزیون", "تخت", "تشک", "ترازو", "تبر", "تیغ", "تابلو", "تسبیح", "توپ", "تور", "تراش", "تخته", "تستر", "تبلت", "تلسکوپ", "تلمبه", "تراکتور", "تاج", "تمبر", "تنگ",
+            "جارو", "جاروبرقی", "جامدادی", "جاکتابی", "جاکلیدی", "جاشمعی", "جلیقه", "جوراب", "جعبه", "جک", "جلد",
+            "چتر", "چاقو", "چنگال", "چراغ", "چمدان", "چکش", "چسب", "چرخ", "چوب", "چادر", "چرتکه",
+            "حوله", "حصیر", "حلقه", "حوض",
+            "خودکار", "خودنویس", "خط کش", "خمیردندان", "خنجر", "خشت", "خاک انداز", "خمره",
+            "دفتر", "دفترچه", "دوربین", "دستکش", "دستمال", "دمپایی", "دریل", "دکمه", "دوش", "دیش", "دیگ", "در", "درب", "دماسنج", "دوچرخه", "داس", "دلو",
+            "ذره بین",
+            "رادیو", "ریموت", "روبان", "روتختی", "رومیزی", "رختخواب", "رنده", "رنگ", "روسری", "روفرشی", "ربات", "روتر", "راکت", "ریسمان", "رکاب",
+            "زنجیر", "زنگ", "زنگوله", "زیپ", "زین", "زیرانداز", "زودپز",
+            "ژاکت", "ژل", "ژتون",
+            "ساعت", "سبد", "سینی", "سوزن", "سنجاق", "سشوار", "سماور", "سطل", "سپر", "سنگ", "سکه", "سمعک", "سوت", "سرنگ", "ساک", "سیم", "سه پایه", "سنتور", "سه تار", "ساکسیفون",
+            "شانه", "شمع", "شیشه", "شلوار", "شال", "شوفاژ", "شارژر", "شطرنج", "شمشیر", "شلنگ", "شامپو",
+            "صندلی", "صندوق", "صابون", "صافی", "ضبط",
+            "طناب", "طبل", "طشت", "طوق", "ظرف",
+            "عینک", "عروسک", "عصا", "عطر", "عکس", "عود", "غربال", "غلتک",
+            "فرش", "فنجان", "فانوس", "فندک", "فلاسک", "فریزر", "فر", "فیش", "فلش", "فلوت", "فیلتر", "فنر",
+            "قاشق", "قوری", "قندان", "قابلمه", "قاب", "قفل", "قیچی", "قلم", "قالی", "قالیچه", "قطب نما", "قفس", "قرقره", "قلیان",
+            "کتاب", "کیف", "کلید", "کلاه", "کفش", "کت", "کمد", "کولر", "کامپیوتر", "کیبورد", "کابل", "کارت", "کاغذ", "کاسه", "کتری", "کفگیر", "کبریت", "کپسول", "کالسکه", "کمان", "کمانچه", "کارد", "کاتر", "کوله پشتی", "کوسن", "کاشی",
+            "گوشی", "گلدان", "گیتار", "گوشواره", "گردنبند", "گچ", "گونی", "گاز", "گازانبر", "گوشت کوب", "گهواره", "گیره", "گلیم",
+            "لامپ", "لیوان", "لپ تاپ", "لباس", "لباسشویی", "لوستر", "لوله", "لاک", "لنگ", "لگام", "لنت",
+            "میز", "مداد", "مدادتراش", "موبایل", "ماشین", "ماوس", "موس", "مبل", "ملافه", "متکا", "مسواک", "میکروفون", "میکروسکوپ", "ماژیک", "مهر", "مهره", "میخ", "متر", "منگنه", "مقوا", "ملاقه", "موتور", "مانتو", "مقنعه", "مهتابی", "مودم", "مانیتور",
+            "نردبان", "نخ", "نی", "نوار", "نعلبکی", "نمکدان", "ناخن گیر", "نگین", "نقشه", "نقاب", "نیزه", "ننو",
+            "وان", "واکس", "ویولن", "ورق", "وایت برد", "وبکم", "ویترین", "وزنه", "واشر",
+            "هدفون", "هندزفری", "هارد", "هود", "هاون", "هویه", "هواکش", "هلیکوپتر",
+            "یخچال", "یقه", "یدک", "یراق"
+          ]
+        },
+        name: {
+          id: 'name',
+          label: '👤 اسم (نام افراد)',
+          words: [
+            "علی", "آرش", "امیر", "آرمان", "آریا", "آرتین", "ایمان", "احمد", "احسان", "امید", "امین", "اشکان", "اصغر", "اکبر", "اسماعیل", "ابراهیم", "آرزو", "افسانه", "الهام", "النا", "الناز", "آزاده", "آتوسا", "آناهیتا", "آیدا", "آسمان", "آفتاب", "اکرم", "اعظم", "آنیتا", "آریانا",
+            "بهرام", "بهروز", "بهمن", "بابک", "برزو", "بردیا", "بنیامین", "باقر", "بهنام", "بهزاد", "بهار", "بهاره", "باران", "بیتا", "بنفشه", "بهناز", "بهنوش",
+            "پارسا", "پویا", "پیام", "پدرام", "پژمان", "پیمان", "پرویز", "پرهام", "پریا", "پریسا", "پری", "پروانه", "پونه", "پگاه", "پرستو", "پرنیا", "پریناز", "پانیذ",
+            "تقی", "تورج", "تیمور", "توحید", "تارا", "تینا", "ترانه", "تهمینه", "تبسم", "تیام", "ترنم",
+            "ثریا", "ثمین", "ثنا",
+            "جواد", "جلال", "جمشید", "جمال", "جعفر", "جهانگیر", "جاوید", "جابر", "جیران", "جانان", "جواهر",
+            "چنگیز", "چکامه", "چمن",
+            "حامد", "حسین", "حسن", "حمید", "حسام", "حبیب", "حجت", "حیدر", "حکیم", "حنا", "حوری", "حدیث", "حمیرا", "حسنا", "حلما",
+            "خسرو", "خشایار", "خلیل", "خالد", "خدایار", "خدیجه", "خاطره", "خورشید", "خجسته",
+            "دارا", "داریوش", "داوود", "دانیال", "دنیا", "دریا", "دلارام", "دلارا", "دیبا", "درسا", "دلسا",
+            "ذبیح", "ذکریا",
+            "رضا", "رامین", "رسول", "رحیم", "رحمان", "رشید", "رادین", "رایان", "رستم", "روزبه", "رویا", "رها", "رعنا", "ریحانه", "روشنک", "رکسانا", "رز", "رزا", "راضیه", "ربابه", "رقیه", "روناک",
+            "زکریا", "زانیار", "زال", "زهرا", "زیبا", "زینب", "زهره", "زرین", "زری", "زلیخا",
+            "ژاله", "ژیلا", "ژینا", "ژوبین",
+            "سعید", "سجاد", "سامان", "سیاوش", "سهراب", "سینا", "سپهر", "سروش", "سلمان", "سلیمان", "سیروس", "سیامک", "سام", "سارا", "سمیرا", "سحر", "سمانه", "ستاره", "سوگند", "سودابه", "سوسن", "سپیده", "سمیه", "سارینا", "سلما", "سایه", "ساغر", "ساناز", "سرور",
+            "شایان", "شاهین", "شهرام", "شهروز", "شهریار", "شهاب", "شروین", "شاپور", "شعبان", "شبنم", "شادی", "شیوا", "شیما", "شقایق", "شیدا", "شهرزاد", "شهره", "شکوفه", "شیرین", "شکیبا", "شیلا", "شراره", "شمیم",
+            "صادق", "صالح", "صابر", "صمد", "صفر", "صدر", "صبا", "صدف", "صدیقه", "صغری", "صنم",
+            "ضیا", "ضحی",
+            "طاها", "طاهر", "طالب", "طیب", "طیبه", "طاهره", "طناز", "طراوت", "طوبا", "طوبی",
+            "ظفر", "ظریفه",
+            "عباس", "عرفان", "عماد", "عادل", "عارف", "عزیز", "عمران", "عیسی", "عطا", "عاطفه", "عسل", "عذرا", "عصمت", "عفت", "عالیه",
+            "غلام", "غفور", "غفار", "غزل", "غزاله", "غنچه",
+            "فرهاد", "فرشاد", "فرزاد", "فرید", "فریدون", "فرشید", "فرهنگ", "فواد", "فیروز", "فاطمه", "فریبا", "فرزانه", "فرشته", "فروغ", "فهیمه", "فائزه", "فرناز", "فرح", "فرحناز", "فرانک", "فیروزه", "فرنگیس",
+            "قاسم", "قادر", "قدرت", "قربان", "قباد", "قمر", "قدسی",
+            "کاوه", "کامران", "کامبیز", "کامیار", "کریم", "کیان", "کیارش", "کیومرث", "کوروش", "کسری", "کاظم", "کمال", "کیمیا", "کتایون", "کوثر", "کبری", "کاملیا", "کیانا",
+            "گودرز", "گشتاسب", "گیتا", "گیتی", "گلناز", "گلاره", "گلنوش", "گلسا", "گندم", "گلرخ", "گوهر",
+            "لقمان", "لطیف", "لیلا", "لیلی", "لادن", "لاله", "لعیا", "لیندا", "لنا",
+            "محمد", "مهدی", "مجید", "محسن", "مسعود", "مصطفی", "مرتضی", "مجتبی", "محمود", "منصور", "میلاد", "مازیار", "مانی", "مهرداد", "مهران", "معین", "میثم", "متین", "مبین", "ماهان", "مسیح", "موسی", "منوچهر", "مراد", "مظفر", "مریم", "مهسا", "مهناز", "مهشید", "محدثه", "معصومه", "مرضیه", "ملیحه", "منیژه", "مژگان", "مژده", "مرجان", "میترا", "مونا", "مینا", "مهتاب", "مهلا", "مائده", "ملیکا", "مبینا", "ماهک", "مهیا", "ماندانا", "مهری", "مهدیه", "مطهره",
+            "نیما", "نوید", "نادر", "ناصر", "نقی", "نعیم", "نظام", "نعمت", "نریمان", "نیلوفر", "نگار", "نگین", "نازنین", "نرگس", "ندا", "نسترن", "نسیم", "نسرین", "نوشین", "ناهید", "نغمه", "نفیسه", "نجمه", "نرجس", "نازی", "نازیلا", "نیکا", "نیکو", "نورا", "نیایش",
+            "وحید", "ولی", "وهاب", "ویدا", "وفا", "ونوس", "وانیا", "ویانا",
+            "هادی", "هومن", "هوشنگ", "همایون", "هاشم", "هدایت", "هیراد", "هیربد", "هستی", "هدیه", "هانیه", "هلیا", "هلنا", "هنگامه", "هما", "هاله", "هاجر", "هدی",
+            "یوسف", "یونس", "یحیی", "یاسر", "یعقوب", "یاشار", "یزدان", "یاسمن", "یاس", "یلدا", "یکتا", "یسنا", "یگانه"
+          ]
+        }
+      };
+
+      function normalizePersian(str) {
+        return String(str || '')
+          .trim()
+          .replace(/[\u200c\u200b\u064b-\u065f\u0670\u0640\s]/g, '')
+          .replace(/[يئى]/g, 'ی')
+          .replace(/ك/g, 'ک')
+          .replace(/[آأإ]/g, 'ا')
+          .replace(/ة/g, 'ه');
+      }
+
+      const WORD_INDEX = {};
+      const GLOBAL_WORD_MAP = new Map();
+      const WORD_CAT_IDS = Object.keys(WORD_CATEGORIES);
+
+      WORD_CAT_IDS.forEach(function (catId) {
+        WORD_INDEX[catId] = new Map();
+        WORD_CATEGORIES[catId].words.forEach(function (w) {
+          const norm = normalizePersian(w);
+          if (norm.length >= 2) {
+            if (!WORD_INDEX[catId].has(norm)) WORD_INDEX[catId].set(norm, w);
+            if (!GLOBAL_WORD_MAP.has(norm)) GLOBAL_WORD_MAP.set(norm, new Set());
+            GLOBAL_WORD_MAP.get(norm).add(catId);
+          }
+        });
+      });
+
+      function getAvailableWords(catId, startLetter, usedSet) {
+        const result = [];
+        for (const [norm, disp] of WORD_INDEX[catId].entries()) {
+          if (norm[0] === startLetter && !usedSet.has(norm)) {
+            result.push({ norm: norm, disp: disp });
+          }
+        }
+        return result;
+      }
+
+      // ==================== ۵. تنظیمات بازی‌ها، رنگ‌ها و رده‌بندی ====================
+      const STROOP_COLORS = [
+        { id: 'red', name: 'قرمز', hex: '#ef4444', bg: 'bg-red-500', border: 'border-red-400', darkText: false },
+        { id: 'blue', name: 'آبی', hex: '#3b82f6', bg: 'bg-blue-500', border: 'border-blue-400', darkText: false },
+        { id: 'green', name: 'سبز', hex: '#22c55e', bg: 'bg-green-500', border: 'border-green-400', darkText: false },
+        { id: 'yellow', name: 'زرد', hex: '#eab308', bg: 'bg-yellow-400', border: 'border-yellow-300', darkText: true },
+        { id: 'purple', name: 'بنفش', hex: '#a855f7', bg: 'bg-purple-500', border: 'border-purple-400', darkText: false }
+      ];
+
+      const GAME_META = {
+        quiz: { title: 'کوییز بقا', badge: '🧠 کوییز بقا' },
+        words: { title: 'بمب کلمات', badge: '🔤 بمب کلمات' },
+        math: { title: 'ریاضی انفجاری', badge: '🔢 ریاضی انفجاری' },
+        stroop: { title: 'تله رنگ‌ها', badge: '🎨 تله رنگ‌ها' }
+      };
+
+      const AVATARS = ['🦁', '🦊', '🐼', '🐯', '🦅', '🐺', '🦄', '🐲', '🤖', '🥷', '👾', '🧙‍♂️'];
+      const BOT_NAMES = ['آریا (ربات)', 'سارا (ربات)', 'کیان (ربات)', 'النا (ربات)', 'سپهر (ربات)', 'نیما (ربات)', 'تارا (ربات)', 'رادین (ربات)'];
+      const HUMAN_NAMES = ['بازیکن ۱', 'بازیکن ۲', 'بازیکن ۳', 'بازیکن ۴', 'بازیکن ۵', 'بازیکن ۶', 'بازیکن ۷', 'بازیکن ۸'];
+
+      const TIERS = [
+        { min: 4000, name: 'افسانه آرنا', icon: '👑', color: 'text-amber-300' },
+        { min: 2500, name: 'استاد', icon: '🔥', color: 'text-rose-300' },
+        { min: 1500, name: 'الماس', icon: '💎', color: 'text-cyan-300' },
+        { min: 800, name: 'طلا', icon: '🥇', color: 'text-yellow-300' },
+        { min: 300, name: 'نقره', icon: '🥈', color: 'text-slate-200' },
+        { min: 0, name: 'برنز', icon: '🥉', color: 'text-orange-300' }
+      ];
+
+      function getTier(pts) {
+        return TIERS.find(function (t) { return pts >= t.min; }) || TIERS[TIERS.length - 1];
+      }
+
+      function getNextTier(pts) {
+        const asc = TIERS.slice().reverse();
+        return asc.find(function (t) { return t.min > pts; }) || null;
+      }
+
+      const SEASONAL_RIVALS = [
+        { key: 'rival_1', name: 'آرش قهرمان', avatar: '🦅', total: 2450, wins: 11, bestStreak: 9, games: { quiz: 920, words: 680, math: 450, stroop: 400 } },
+        { key: 'rival_2', name: 'مهسا نئون', avatar: '🦄', total: 1720, wins: 7, bestStreak: 7, games: { quiz: 540, words: 610, math: 310, stroop: 260 } },
+        { key: 'rival_3', name: 'کیان سریع', avatar: '🐺', total: 1180, wins: 5, bestStreak: 6, games: { quiz: 320, words: 290, math: 380, stroop: 190 } },
+        { key: 'rival_4', name: 'تارا بقا', avatar: '🦊', total: 740, wins: 3, bestStreak: 5, games: { quiz: 280, words: 240, math: 110, stroop: 110 } },
+        { key: 'rival_5', name: 'سپهر آرنا', avatar: '🐲', total: 420, wins: 1, bestStreak: 4, games: { quiz: 150, words: 120, math: 90, stroop: 60 } }
+      ];
+
+      // ==================== ۶. وضعیت مرکزی (State) ====================
+      const state = {
+        selectedGame: 'quiz',
+        lobbyPlayers: [],
+        players: [],
+        eliminationOrder: [],
+        currentRound: 1,
+        totalRounds: 3,
+        activePlayerIndex: 0,
+        roundTimeLeft: ROUND_DURATION,
+        roundTimerId: null,
+        botTimeoutId: null,
+        transitionTimeoutId: null,
+        toastTimeoutId: null,
+        isLocked: false,
+        turnsInRound: 0,
+        turnStartTime: 0,
+
+        usedQuizIndices: new Set(),
+        currentQuiz: null,
+
+        usedWords: new Set(),
+        wordChain: [],
+        requiredLetter: '',
+        requiredCategory: 'food',
+        wordTurnLives: 3,
+
+        mathAnswer: 0,
+        mathInput: '',
+
+        stroopExpectedId: '',
+        stroopExpectedName: '',
+
+        lbData: loadPersistentSync(STORAGE_KEY_LB, {}),
+        config: loadPersistentSync(STORAGE_KEY_CFG, {
+          botUsername: 'SurvivalArenaGameBot',
+          appShortName: 'play',
+          lastInviteRewardDate: ''
+        }),
+        lbScope: 'global',
+        lbFilter: 'all'
+      };
+
+      // ==================== ۷. توابع کمکی عمومی ====================
+      function toFa(val) {
+        return String(val).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[Number(d)]; });
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function shuffle(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      function clearAllTimers() {
+        if (state.roundTimerId) { clearInterval(state.roundTimerId); state.roundTimerId = null; }
+        if (state.botTimeoutId) { clearTimeout(state.botTimeoutId); state.botTimeoutId = null; }
+        if (state.transitionTimeoutId) { clearTimeout(state.transitionTimeoutId); state.transitionTimeoutId = null; }
+        const overlay = document.getElementById('danger-edge-overlay');
+        if (overlay) overlay.classList.add('hidden');
+      }
+
+      function showToast(msg, autoHideMs) {
+        const el = document.getElementById('feedback-toast');
+        const txt = document.getElementById('feedback-toast-text');
+        if (!el || !txt) return;
+        if (state.toastTimeoutId) { clearTimeout(state.toastTimeoutId); state.toastTimeoutId = null; }
+        txt.textContent = msg;
+        el.classList.remove('hidden');
+        if (autoHideMs) {
+          state.toastTimeoutId = setTimeout(hideToast, autoHideMs);
+        }
+      }
+
+      function hideToast() {
+        const el = document.getElementById('feedback-toast');
+        if (el) el.classList.add('hidden');
+      }
+
+      function getNextAliveIndex(fromIndex) {
+        const len = state.players.length;
+        for (let step = 1; step <= len; step++) {
+          const idx = (fromIndex + step) % len;
+          if (!state.players[idx].eliminated) return idx;
+        }
+        return fromIndex;
+      }
+
+      function getComboMultiplier(streak) {
+        if (streak >= 5) return 3;
+        if (streak >= 3) return 2;
+        if (streak >= 2) return 1.5;
+        return 1;
+      }
+
+      // ==================== ۸. لابی و Deep Link ====================
+      function checkReferralDeepLink() {
+        let startParam = '';
+        try {
+          if (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) {
+            startParam = String(tg.initDataUnsafe.start_param);
+          }
+        } catch (e) {}
+        if (!startParam) {
+          try {
+            const params = new URLSearchParams(window.location.search);
+            startParam = params.get('startapp') || '';
+          } catch (e) {}
+        }
+        if (startParam && startParam.indexOf('inv_') === 0) {
+          let inviter = startParam.slice(4);
+          try { inviter = decodeURIComponent(inviter); } catch (e) {}
+          inviter = inviter.replace(/_/g, ' ').trim();
+          if (inviter) {
+            document.getElementById('referral-inviter-name').textContent = inviter;
+            document.getElementById('referral-banner').classList.remove('hidden');
+          }
+        }
+      }
+
+      function getPrimaryUserProfile() {
+        const p0 = state.lobbyPlayers[0];
+        let tgFirst = '';
+        try {
+          if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) {
+            tgFirst = String(tg.initDataUnsafe.user.first_name).trim();
+          }
+        } catch (e) {}
+        const name = (p0 && p0.name && p0.name.trim()) ? p0.name.trim() : (tgFirst || 'بازیکن ۱');
+        const avatar = p0 ? p0.avatar : '🦁';
+        const key = 'u_' + normalizePersian(name).toLowerCase();
+        return { key: key, name: name, avatar: avatar };
+      }
+
+      function updateLobbyRankMini() {
+        const me = getPrimaryUserProfile();
+        const rec = state.lbData[me.key];
+        const pts = rec ? (rec.total || 0) : 0;
+        const tier = getTier(pts);
+        const el = document.getElementById('lobby-my-rank-mini');
+        if (el) el.textContent = `${tier.icon} ${tier.name} • ${toFa(pts)} امتیاز`;
+      }
+
+      function updateGameSelectorUI() {
+        document.querySelectorAll('.game-mode-card').forEach(function (card) {
+          const isSel = card.dataset.game === state.selectedGame;
+          card.className = isSel
+            ? 'game-mode-card text-right p-2.5 rounded-xl border-2 border-cyan-400 bg-cyan-500/15 transition active:scale-[0.98] shadow-md shadow-cyan-500/10'
+            : 'game-mode-card text-right p-2.5 rounded-xl border border-slate-700/90 bg-slate-900/70 hover:border-slate-600 transition active:scale-[0.98]';
+        });
+        document.getElementById('start-btn-label').textContent = `شروع تورنمنت ${GAME_META[state.selectedGame].title}`;
+      }
+
+      function renderLobbyPlayers() {
+        const list = document.getElementById('players-setup-list');
+        document.getElementById('player-count-label').textContent = `${toFa(state.lobbyPlayers.length)} نفر`;
+        document.getElementById('dec-players-btn').disabled = state.lobbyPlayers.length <= 2;
+        document.getElementById('inc-players-btn').disabled = state.lobbyPlayers.length >= 8;
+
+        list.innerHTML = '';
+        state.lobbyPlayers.forEach(function (p, idx) {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2 bg-slate-950/75 border border-slate-800 rounded-xl p-1.5';
+
+          const avBtn = document.createElement('button');
+          avBtn.type = 'button';
+          avBtn.className = 'w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-lg shrink-0 transition active:scale-90';
+          avBtn.textContent = p.avatar;
+          avBtn.addEventListener('click', function () {
+            sfx.click(); haptic('impact');
+            p.avatar = AVATARS[(AVATARS.indexOf(p.avatar) + 1) % AVATARS.length];
+            avBtn.textContent = p.avatar;
+          });
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.maxLength = 16;
+          input.value = p.name;
+          input.placeholder = `نام بازیکن ${toFa(idx + 1)}`;
+          input.className = 'flex-1 min-w-0 bg-slate-900/90 border border-slate-800 focus:border-cyan-400 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white outline-none';
+          input.addEventListener('input', function (e) { p.name = e.target.value; });
+
+          const typeBtn = document.createElement('button');
+          typeBtn.type = 'button';
+          typeBtn.className = p.isBot
+            ? 'px-2 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-black shrink-0'
+            : 'px-2 py-1.5 rounded-lg bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-[10px] font-black shrink-0';
+          typeBtn.textContent = p.isBot ? '🤖 ربات' : '👤 بازیکن';
+          typeBtn.addEventListener('click', function () {
+            sfx.click(); haptic('impact');
+            p.isBot = !p.isBot;
+            if (p.isBot && p.name.indexOf('بازیکن') === 0) p.name = BOT_NAMES[idx % BOT_NAMES.length];
+            else if (!p.isBot && p.name.indexOf('(ربات)') !== -1) p.name = HUMAN_NAMES[idx % HUMAN_NAMES.length];
+            renderLobbyPlayers();
+          });
+
+          row.append(avBtn, input, typeBtn);
+          list.appendChild(row);
+        });
+      }
+
+      // ==================== ۹. موتور اصلی تورنمنت و راند ۳۰ ثانیه‌ای ====================
+      function startTournament() {
+        sfx.click(); haptic('impact');
+        clearAllTimers();
+        hideToast();
+
+        state.players = state.lobbyPlayers.map(function (p, idx) {
+          return {
+            id: idx,
+            name: (p.name && p.name.trim()) ? p.name.trim() : `بازیکن ${toFa(idx + 1)}`,
+            avatar: p.avatar,
+            isBot: p.isBot,
+            eliminated: false,
+            eliminatedInRound: null,
+            correctCount: 0,
+            roundsSurvived: 0,
+            streak: 0,
+            bestStreak: 0,
+            speedComboBonus: 0,
+            hasPassBomb: true,
+            hasWordHint: true
+          };
+        });
+
+        state.eliminationOrder = [];
+        state.currentRound = 1;
+        state.totalRounds = state.players.length - 1;
+        state.activePlayerIndex = 0;
+        state.usedQuizIndices.clear();
+        state.usedWords.clear();
+
+        document.getElementById('lobby-screen').classList.add('hidden');
+        document.getElementById('victory-screen').classList.add('hidden');
+        document.getElementById('round-end-modal').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+
+        document.getElementById('hud-game-pill').textContent = GAME_META[state.selectedGame].badge;
+        ['quiz', 'words', 'math', 'stroop'].forEach(function (g) {
+          document.getElementById(`view-${g}`).classList.toggle('hidden', g !== state.selectedGame);
+        });
+
+        startRound();
+      }
+
+      function startRound() {
+        clearAllTimers();
+        state.isLocked = false;
+        state.turnsInRound = 0;
+        state.roundTimeLeft = ROUND_DURATION; // ۳۰ ثانیه مشترک برای کل راند
+
+        if (state.selectedGame === 'words') {
+          initWordsRound();
+        }
+
+        updateRoundHeader();
+        updateBombTimerUI();
+
+        state.roundTimerId = setInterval(function () {
+          if (state.isLocked) return;
+          state.roundTimeLeft -= 1;
+          updateBombTimerUI();
+
+          if (state.roundTimeLeft <= DANGER_THRESHOLD && state.roundTimeLeft > 0) {
+            sfx.tick(true);
+            haptic('warning');
+          } else if (state.roundTimeLeft <= 15 && state.roundTimeLeft > 0) {
+            sfx.tick(false);
+          }
+
+          if (state.roundTimeLeft <= 0) {
+            handleRoundTimeout();
+          }
+        }, 1000);
+
+        startTurn();
+      }
+
+      function updateRoundHeader() {
+        const survivors = state.players.filter(function (p) { return !p.eliminated; });
+        const badge = document.getElementById('round-badge');
+        if (survivors.length === 2) {
+          badge.textContent = '🔥 راند فینال (دوئل نهایی)';
+          badge.className = 'text-xs font-black px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-400/50 whitespace-nowrap';
+        } else {
+          badge.textContent = `راند ${toFa(state.currentRound)} از ${toFa(state.totalRounds)}`;
+          badge.className = 'text-xs font-black px-2.5 py-1 rounded-xl bg-indigo-500/20 text-indigo-300 border border-indigo-400/35 whitespace-nowrap';
+        }
+      }
+
+      function updateBombTimerUI() {
+        const t = Math.max(0, state.roundTimeLeft);
+        const mins = Math.floor(t / 60);
+        const secs = t % 60;
+        const textEl = document.getElementById('timer-text');
+        const barEl = document.getElementById('timer-progress-bar');
+        const cardEl = document.getElementById('bomb-timer-card');
+        const overlay = document.getElementById('danger-edge-overlay');
+
+        textEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        barEl.style.width = `${(t / ROUND_DURATION) * 100}%`;
+
+        if (t <= DANGER_THRESHOLD) {
+          textEl.className = 'text-base font-black tabular-nums text-rose-400 animate-pulse';
+          barEl.className = 'h-full bg-gradient-to-l from-rose-500 to-orange-500 transition-all duration-300';
+          cardEl.classList.add('bomb-urgent');
+          overlay.classList.remove('hidden');
+        } else if (t <= 18) {
+          textEl.className = 'text-base font-black tabular-nums text-amber-400';
+          barEl.className = 'h-full bg-gradient-to-l from-amber-400 to-yellow-400 transition-all duration-300';
+          cardEl.classList.remove('bomb-urgent');
+          overlay.classList.add('hidden');
+        } else {
+          textEl.className = 'text-base font-black tabular-nums text-emerald-400';
+          barEl.className = 'h-full bg-gradient-to-l from-emerald-400 to-cyan-400 transition-all duration-300';
+          cardEl.classList.remove('bomb-urgent');
+          overlay.classList.add('hidden');
+        }
+      }
+
+      function renderPlayersBar() {
+        const bar = document.getElementById('players-status-bar');
+        bar.innerHTML = '';
+        state.players.forEach(function (p, idx) {
+          const isCurrent = idx === state.activePlayerIndex && !p.eliminated;
+          const chip = document.createElement('div');
+          const safeName = escapeHtml(p.name);
+          if (p.eliminated) {
+            chip.className = 'flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-900/50 border border-slate-800/70 opacity-40 shrink-0';
+            chip.innerHTML = `<span class="text-sm grayscale">${p.avatar}</span><span class="text-[10px] font-bold text-slate-400 line-through max-w-[65px] truncate">${safeName}</span>`;
+          } else if (isCurrent) {
+            chip.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-cyan-500/20 border-2 border-cyan-400 active-player-ring shrink-0';
+            chip.innerHTML = `<span class="text-sm">${p.avatar}</span><span class="text-[11px] font-black text-white max-w-[80px] truncate">${safeName}</span>`;
+          } else {
+            chip.className = 'flex items-center gap-1 px-2 py-1 rounded-xl bg-slate-900/80 border border-slate-800 shrink-0';
+            chip.innerHTML = `<span class="text-sm">${p.avatar}</span><span class="text-[10px] font-semibold text-slate-300 max-w-[70px] truncate">${safeName}</span>`;
+          }
+          bar.appendChild(chip);
+          if (isCurrent) {
+            setTimeout(function () {
+              try { chip.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) {}
+            }, 35);
+          }
+        });
+      }
+
+      function startTurn() {
+        if (state.botTimeoutId) { clearTimeout(state.botTimeoutId); state.botTimeoutId = null; }
+        state.isLocked = false;
+        state.turnsInRound += 1;
+        state.turnStartTime = Date.now();
+        state.wordTurnLives = 3;
+
+        const player = state.players[state.activePlayerIndex];
+        renderPlayersBar();
+
+        document.getElementById('turn-avatar').textContent = player.avatar;
+        document.getElementById('turn-player-name').textContent = player.name;
+        document.getElementById('bot-thinking-pill').classList.toggle('hidden', !player.isBot);
+
+        const comboEl = document.getElementById('combo-badge');
+        const mult = getComboMultiplier(player.streak);
+        if (mult > 1) {
+          comboEl.textContent = `🔥 کمبو ×${toFa(mult)}`;
+          comboEl.classList.remove('hidden');
+        } else {
+          comboEl.classList.add('hidden');
+        }
+
+        const passBtn = document.getElementById('pass-bomb-btn');
+        passBtn.disabled = player.isBot || !player.hasPassBomb;
+        passBtn.innerHTML = player.hasPassBomb ? '<span>⚡</span><span>پاس بمب</span>' : '<span>⚡</span><span>مصرف شد</span>';
+
+        if (state.selectedGame === 'quiz') setupQuizTurn(player);
+        else if (state.selectedGame === 'words') setupWordsTurn(player);
+        else if (state.selectedGame === 'math') setupMathTurn(player);
+        else if (state.selectedGame === 'stroop') setupStroopTurn(player);
+
+        if (player.isBot) {
+          scheduleBotTurn(player);
+        }
+      }
+
+      function handleCorrectAnswer(msg) {
+        if (state.isLocked) return;
+        state.isLocked = true;
+        if (state.botTimeoutId) { clearTimeout(state.botTimeoutId); state.botTimeoutId = null; }
+
+        const player = state.players[state.activePlayerIndex];
+        const elapsedSec = (Date.now() - state.turnStartTime) / 1000;
+        player.correctCount += 1;
+        player.streak += 1;
+        if (player.streak > player.bestStreak) player.bestStreak = player.streak;
+
+        const mult = getComboMultiplier(player.streak);
+        let bonusText = '';
+        if (elapsedSec <= 3.5 || mult > 1) {
+          const speedAdd = elapsedSec <= 3.5 ? 10 : 0;
+          const comboAdd = Math.round(15 * (mult - 1));
+          player.speedComboBonus += speedAdd + comboAdd;
+          if (mult > 1) {
+            sfx.combo();
+            bonusText = ` (🔥 ×${toFa(mult)})`;
+          } else {
+            sfx.success();
+            bonusText = ' (⚡ سریع!)';
+          }
+        } else {
+          sfx.success();
+        }
+        haptic('success');
+
+        const nextIdx = getNextAliveIndex(state.activePlayerIndex);
+        showToast(`✅ ${msg || 'آفرین! بمب رفت به نفر بعدی'}${bonusText}`);
+
+        state.transitionTimeoutId = setTimeout(function () {
+          hideToast();
+          state.activePlayerIndex = nextIdx;
+          startTurn();
+        }, 620);
+      }
+
+      function handlePassBomb() {
+        const player = state.players[state.activePlayerIndex];
+        if (state.isLocked || !player || player.isBot || !player.hasPassBomb) return;
+        state.isLocked = true;
+        player.hasPassBomb = false;
+
+        sfx.click();
+        haptic('impact');
+
+        const nextIdx = getNextAliveIndex(state.activePlayerIndex);
+        const nextPlayer = state.players[nextIdx];
+        showToast(`⚡ ${player.name} بمب را به ${nextPlayer.name} پاس داد!`);
+
+        state.transitionTimeoutId = setTimeout(function () {
+          hideToast();
+          state.activePlayerIndex = nextIdx;
+          startTurn();
+        }, 600);
+      }
+
+      function handleWrongAnswer(reasonText, correctAnswerText) {
+        if (state.isLocked) return;
+        state.isLocked = true;
+        clearAllTimers();
+
+        sfx.boom();
+        haptic('error');
+
+        const player = state.players[state.activePlayerIndex];
+        state.transitionTimeoutId = setTimeout(function () {
+          eliminateAndEndRound(player, reasonText, correctAnswerText);
+        }, 700);
+      }
+
+      function handleRoundTimeout() {
+        if (state.isLocked) return;
+        state.isLocked = true;
+        clearAllTimers();
+
+        sfx.boom();
+        haptic('error');
+
+        const player = state.players[state.activePlayerIndex];
+        let correctInfo = '';
+        if (state.selectedGame === 'quiz' && state.currentQuiz) correctInfo = state.currentQuiz.correctText;
+        else if (state.selectedGame === 'math') correctInfo = toFa(state.mathAnswer);
+        else if (state.selectedGame === 'stroop') correctInfo = state.stroopExpectedName;
+        else if (state.selectedGame === 'words') {
+          const cands = getAvailableWords(state.requiredCategory, state.requiredLetter, state.usedWords);
+          correctInfo = cands.length ? `مثلاً: ${cands[0].disp}` : `کلمه‌ای با حرف «${state.requiredLetter}»`;
+        }
+
+        eliminateAndEndRound(player, '💣 بمب ۳۰ ثانیه‌ای راند روی دست او منفجر شد!', correctInfo);
+      }
+
+      function eliminateAndEndRound(player, reasonText, correctAnswerText) {
+        player.eliminated = true;
+        player.eliminatedInRound = state.currentRound;
+        state.eliminationOrder.push(player);
+
+        const survivors = state.players.filter(function (p) { return !p.eliminated; });
+        survivors.forEach(function (s) { s.roundsSurvived += 1; });
+
+        if (survivors.length === 1) {
+          showVictory(survivors[0]);
+          return;
+        }
+
+        document.getElementById('elim-avatar').textContent = player.avatar;
+        document.getElementById('round-end-tag').textContent = `پایان راند ${toFa(state.currentRound)}`;
+        document.getElementById('elim-title').textContent = `${player.name} حذف شد!`;
+        document.getElementById('elim-reason').textContent = reasonText;
+        document.getElementById('elim-correct-answer').textContent = correctAnswerText || '—';
+
+        const nextRoundNum = state.currentRound + 1;
+        document.getElementById('next-round-preview').textContent = survivors.length === 2 ? '🔥 راند فینال' : `راند ${toFa(nextRoundNum)}`;
+
+        const survEl = document.getElementById('survivors-list-modal');
+        survEl.innerHTML = '';
+        survivors.forEach(function (s) {
+          const pill = document.createElement('span');
+          pill.className = 'px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1';
+          pill.innerHTML = `<span>${s.avatar}</span><span>${escapeHtml(s.name)}</span>`;
+          survEl.appendChild(pill);
+        });
+
+        document.getElementById('round-end-modal').classList.remove('hidden');
+      }
+
+      function proceedNextRound() {
+        sfx.click(); haptic('impact');
+        document.getElementById('round-end-modal').classList.add('hidden');
+        state.currentRound += 1;
+        state.activePlayerIndex = getNextAliveIndex(state.activePlayerIndex);
+        startRound();
+      }
+
+      // ==================== ۱۰. منطق بازی ۱: کوییز بقا (۵ گزینه‌ای) ====================
+      function setupQuizTurn(player) {
+        if (state.usedQuizIndices.size >= QUIZ_BANK.length) {
+          state.usedQuizIndices.clear();
+        }
+        let qIdx = 0;
+        let tries = 0;
+        do {
+          qIdx = Math.floor(Math.random() * QUIZ_BANK.length);
+          tries++;
+        } while (state.usedQuizIndices.has(qIdx) && tries < 500);
+        state.usedQuizIndices.add(qIdx);
+
+        const raw = QUIZ_BANK[qIdx];
+        const correctText = raw[1][raw[2]];
+        const shuffledOptions = shuffle(raw[1]);
+
+        state.currentQuiz = {
+          text: raw[0],
+          category: raw[3],
+          correctText: correctText,
+          shuffledOptions: shuffledOptions
+        };
+
+        document.getElementById('quiz-category-badge').textContent = raw[3];
+        document.getElementById('quiz-question-text').textContent = raw[0];
+
+        const grid = document.getElementById('quiz-options-grid');
+        grid.innerHTML = '';
+        const labels = ['۱', '۲', '۳', '۴', '۵'];
+        shuffledOptions.forEach(function (optText, idx) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = player.isBot;
+          btn.dataset.option = optText;
+          btn.className = 'quiz-opt-btn w-full text-right px-3.5 py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/90 hover:border-cyan-400/60 text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-2.5 transition active:scale-[0.98]';
+          btn.innerHTML = `<span class="w-6 h-6 rounded-lg bg-slate-800 border border-slate-700 text-cyan-300 text-xs font-black flex items-center justify-center shrink-0">${labels[idx]}</span><span class="flex-1 leading-snug">${escapeHtml(optText)}</span>`;
+          btn.addEventListener('click', function () { submitQuizAnswer(optText, btn); });
+          grid.appendChild(btn);
+        });
+      }
+
+      function submitQuizAnswer(chosenText, clickedBtn) {
+        if (state.isLocked || !state.currentQuiz) return;
+        const correct = state.currentQuiz.correctText;
+
+        document.querySelectorAll('.quiz-opt-btn').forEach(function (b) {
+          b.disabled = true;
+          if (b.dataset.option === correct) {
+            b.className = 'quiz-opt-btn w-full text-right px-3.5 py-2.5 rounded-xl bg-emerald-500/25 border-2 border-emerald-400 text-xs sm:text-sm font-black text-emerald-100 flex items-center gap-2.5';
+          } else if (clickedBtn && b === clickedBtn && chosenText !== correct) {
+            b.className = 'quiz-opt-btn w-full text-right px-3.5 py-2.5 rounded-xl bg-rose-500/25 border-2 border-rose-500 text-xs sm:text-sm font-black text-rose-100 flex items-center gap-2.5 animate-shake';
+          }
+        });
+
+        if (chosenText === correct) {
+          handleCorrectAnswer('پاسخ درست بود!');
+        } else {
+          handleWrongAnswer(`گزینه اشتباه «${chosenText}» را انتخاب کرد.`, correct);
+        }
+      }
+
+      // ==================== ۱۱. منطق بازی ۲: بمب کلمات دسته‌بندی‌شده ====================
+      function initWordsRound() {
+        const startCat = WORD_CAT_IDS[Math.floor(Math.random() * WORD_CAT_IDS.length)];
+        const allInCat = Array.from(WORD_INDEX[startCat].entries());
+        const unused = allInCat.filter(function (pair) { return !state.usedWords.has(pair[0]); });
+        const pool = unused.length ? unused : allInCat;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+
+        state.usedWords.add(picked[0]);
+        state.wordChain = [{ word: picked[1], catId: startCat }];
+        pickNextWordLetterAndCategory(picked[0][picked[0].length - 1], startCat);
+      }
+
+      function pickNextWordLetterAndCategory(lastLetter, prevCatId) {
+        const validCats = WORD_CAT_IDS.filter(function (catId) {
+          return getAvailableWords(catId, lastLetter, state.usedWords).length > 0;
+        });
+        if (validCats.length > 0) {
+          const diffCats = validCats.filter(function (c) { return c !== prevCatId; });
+          const pool = diffCats.length > 0 ? diffCats : validCats;
+          state.requiredLetter = lastLetter;
+          state.requiredCategory = pool[Math.floor(Math.random() * pool.length)];
+          return false;
+        }
+
+        const commonLetters = ['ا', 'ب', 'پ', 'ت', 'خ', 'د', 'ر', 'ز', 'س', 'ش', 'ف', 'ق', 'ک', 'گ', 'ل', 'م', 'ن', 'و', 'ه', 'ی'];
+        const shuffledLetters = shuffle(commonLetters);
+        for (let i = 0; i < shuffledLetters.length; i++) {
+          const letter = shuffledLetters[i];
+          const cats = WORD_CAT_IDS.filter(function (catId) {
+            return getAvailableWords(catId, letter, state.usedWords).length > 0;
+          });
+          if (cats.length > 0) {
+            state.requiredLetter = letter;
+            state.requiredCategory = cats[Math.floor(Math.random() * cats.length)];
+            showToast(`🎲 چرخش هوشمند حرف به «${letter}» برای جلوگیری از بن‌بست!`, 1800);
+            return true;
+          }
+        }
+        state.usedWords.clear();
+        state.requiredLetter = 'س';
+        state.requiredCategory = 'food';
+        return true;
+      }
+
+      function updateWordLivesUI() {
+        const lives = Math.max(0, state.wordTurnLives);
+        const hearts = '❤️'.repeat(lives) + '🖤'.repeat(Math.max(0, 3 - lives));
+        document.getElementById('word-lives-badge').textContent = `${hearts} ${toFa(lives)}/۳`;
+      }
+
+      function showWordInlineAlert(msg, isHint) {
+        const el = document.getElementById('word-inline-alert');
+        el.textContent = msg;
+        el.className = isHint
+          ? 'text-[11px] font-bold px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 animate-pop'
+          : 'text-[11px] font-bold px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 animate-shake';
+        el.classList.remove('hidden');
+      }
+
+      function setupWordsTurn(player) {
+        const chainEl = document.getElementById('word-chain-list');
+        chainEl.innerHTML = '';
+        const lastItems = state.wordChain.slice(-3);
+        lastItems.forEach(function (item, idx) {
+          const isLast = idx === lastItems.length - 1;
+          const w = item.word;
+          const lastChar = escapeHtml(w[w.length - 1]);
+          const prefix = escapeHtml(w.slice(0, -1));
+          const catIcon = WORD_CATEGORIES[item.catId].label.split(' ')[0];
+
+          const pill = document.createElement('span');
+          pill.className = isLast
+            ? 'px-2.5 py-1 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-100 text-xs font-black flex items-center gap-1'
+            : 'px-2 py-1 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 text-[11px] font-bold flex items-center gap-1';
+          pill.innerHTML = `<span>${catIcon}</span><span>${prefix}<b class="text-amber-300 underline">${lastChar}</b></span>`;
+          chainEl.appendChild(pill);
+          if (!isLast) {
+            const arrow = document.createElement('span');
+            arrow.className = 'text-slate-600 text-[10px]';
+            arrow.textContent = '⬅';
+            chainEl.appendChild(arrow);
+          }
+        });
+
+        document.getElementById('word-required-letter').textContent = state.requiredLetter;
+        document.getElementById('word-required-category').textContent = WORD_CATEGORIES[state.requiredCategory].label;
+        document.getElementById('word-inline-alert').classList.add('hidden');
+        updateWordLivesUI();
+
+        const hintBtn = document.getElementById('word-hint-btn');
+        hintBtn.disabled = player.isBot || !player.hasWordHint;
+        hintBtn.textContent = player.hasWordHint ? '💡 راهنما' : '💡 مصرف شد';
+
+        const input = document.getElementById('word-input');
+        const submitBtn = document.getElementById('word-submit-btn');
+        input.value = '';
+        input.disabled = player.isBot;
+        submitBtn.disabled = player.isBot;
+        if (!player.isBot) setTimeout(function () { input.focus(); }, 60);
+      }
+
+      function applyWordPenalty(reasonMsg) {
+        sfx.error();
+        haptic('error');
+        state.wordTurnLives -= 1;
+        state.roundTimeLeft = Math.max(0, state.roundTimeLeft - 2);
+        updateBombTimerUI();
+        updateWordLivesUI();
+
+        const input = document.getElementById('word-input');
+        input.value = '';
+
+        if (state.roundTimeLeft <= 0) {
+          handleRoundTimeout();
+          return;
+        }
+
+        if (state.wordTurnLives <= 0) {
+          const samples = getAvailableWords(state.requiredCategory, state.requiredLetter, state.usedWords);
+          const sampleDisp = samples.length ? samples[0].disp : `کلمه‌ای با «${state.requiredLetter}»`;
+          handleWrongAnswer(`۳ خطای پیاپی در بمب کلمات (${reasonMsg})`, `مثلاً: ${sampleDisp}`);
+          return;
+        }
+
+        showWordInlineAlert(`${reasonMsg} (-۲ ثانیه جریمه • ${toFa(state.wordTurnLives)} جان باقی‌مانده)`, false);
+        if (!state.players[state.activePlayerIndex].isBot) input.focus();
+      }
+
+      function submitWordAnswer(rawWord) {
+        if (state.isLocked) return;
+        const norm = normalizePersian(rawWord);
+        const reqCat = state.requiredCategory;
+        const reqCatLabel = WORD_CATEGORIES[reqCat].label;
+
+        if (norm.length < 2) {
+          applyWordPenalty('کلمه باید حداقل ۲ حرف فارسی باشد');
+          return;
+        }
+        if (norm[0] !== state.requiredLetter) {
+          applyWordPenalty(`کلمه باید با حرف «${state.requiredLetter}» شروع شود!`);
+          return;
+        }
+        if (state.usedWords.has(norm)) {
+          applyWordPenalty(`کلمه «${rawWord.trim()}» قبلاً استفاده شده است!`);
+          return;
+        }
+
+        if (!WORD_INDEX[reqCat].has(norm)) {
+          if (GLOBAL_WORD_MAP.has(norm)) {
+            const otherCatId = Array.from(GLOBAL_WORD_MAP.get(norm))[0];
+            applyWordPenalty(`این کلمه متعلق به دسته «${WORD_CATEGORIES[otherCatId].label}» است، نه «${reqCatLabel}»!`);
+          } else {
+            applyWordPenalty(`کلمه معنادار در دسته «${reqCatLabel}» یافت نشد!`);
+          }
+          return;
+        }
+
+        const dispWord = WORD_INDEX[reqCat].get(norm);
+        state.usedWords.add(norm);
+        state.wordChain.push({ word: dispWord, catId: reqCat });
+        pickNextWordLetterAndCategory(norm[norm.length - 1], reqCat);
+        handleCorrectAnswer(`«${dispWord}» قبول شد!`);
+      }
+
+      // ==================== ۱۲. منطق بازی ۳: ریاضی انفجاری ====================
+      function setupMathTurn(player) {
+        const difficulty = Math.min(3, 1 + Math.floor((state.currentRound + state.turnsInRound / 3) / 2));
+        document.getElementById('math-level-badge').textContent = `سطح ${toFa(difficulty)}`;
+
+        let expr = '';
+        let ans = 0;
+
+        if (difficulty === 1) {
+          const a = 5 + Math.floor(Math.random() * 20);
+          const b = 3 + Math.floor(Math.random() * 18);
+          if (Math.random() < 0.5) { expr = `${a} + ${b}`; ans = a + b; }
+          else { const big = Math.max(a, b), small = Math.min(a, b); expr = `${big} - ${small}`; ans = big - small; }
+        } else if (difficulty === 2) {
+          const op = Math.random();
+          if (op < 0.45) {
+            const a = 3 + Math.floor(Math.random() * 9);
+            const b = 3 + Math.floor(Math.random() * 9);
+            expr = `${a} × ${b}`; ans = a * b;
+          } else if (op < 0.75) {
+            const b = 2 + Math.floor(Math.random() * 8);
+            const q = 3 + Math.floor(Math.random() * 11);
+            expr = `${b * q} ÷ ${b}`; ans = q;
+          } else {
+            const a = 15 + Math.floor(Math.random() * 45);
+            const b = 10 + Math.floor(Math.random() * 35);
+            expr = `${a} + ${b}`; ans = a + b;
+          }
+        } else {
+          const op = Math.random();
+          if (op < 0.45) {
+            const a = 2 + Math.floor(Math.random() * 8);
+            const b = 2 + Math.floor(Math.random() * 8);
+            const c = 2 + Math.floor(Math.random() * 6);
+            expr = `(${a} + ${b}) × ${c}`; ans = (a + b) * c;
+          } else if (op < 0.75) {
+            const a = 6 + Math.floor(Math.random() * 9);
+            const b = 4 + Math.floor(Math.random() * 9);
+            expr = `${a} × ${b}`; ans = a * b;
+          } else {
+            const b = 3 + Math.floor(Math.random() * 9);
+            const q = 6 + Math.floor(Math.random() * 14);
+            expr = `${b * q} ÷ ${b}`; ans = q;
+          }
+        }
+
+        state.mathAnswer = ans;
+        state.mathInput = '';
+        document.getElementById('math-expression').textContent = `${expr} = ?`;
+        renderMathDisplay();
+
+        document.querySelectorAll('.numpad-btn').forEach(function (btn) { btn.disabled = player.isBot; });
+      }
+
+      function renderMathDisplay() {
+        const disp = document.getElementById('math-input-display');
+        if (state.mathInput === '') {
+          disp.innerHTML = '<span class="text-slate-600 text-sm font-bold">پاسخ را وارد کنید</span>';
+        } else {
+          disp.textContent = state.mathInput;
+        }
+      }
+
+      function submitMathAnswer(valStr) {
+        if (state.isLocked) return;
+        const parsed = parseInt(valStr, 10);
+        if (isNaN(parsed) || parsed !== state.mathAnswer) {
+          handleWrongAnswer(`پاسخ اشتباه «${valStr || 'خالی'}» را وارد کرد.`, toFa(state.mathAnswer));
+        } else {
+          handleCorrectAnswer(`درست بود (${toFa(state.mathAnswer)})!`);
+        }
+      }
+
+      // ==================== ۱۳. منطق بازی ۴: تله رنگ‌ها (استروپ) ====================
+      function setupStroopTurn(player) {
+        const mode = Math.random() < 0.5 ? 'ink' : 'meaning';
+        const wordColor = STROOP_COLORS[Math.floor(Math.random() * STROOP_COLORS.length)];
+        const otherColors = STROOP_COLORS.filter(function (c) { return c.id !== wordColor.id; });
+        const inkColor = otherColors[Math.floor(Math.random() * otherColors.length)];
+
+        const expected = mode === 'ink' ? inkColor : wordColor;
+        state.stroopExpectedId = expected.id;
+        state.stroopExpectedName = expected.name;
+
+        const instrEl = document.getElementById('stroop-instruction');
+        if (mode === 'ink') {
+          instrEl.textContent = '🎨 رنگ نوشته کدام است؟';
+          instrEl.className = 'inline-block px-3.5 py-1.5 rounded-full text-xs font-black bg-cyan-500/20 text-cyan-200 border border-cyan-400/40';
+        } else {
+          instrEl.textContent = '📝 معنی کلمه کدام است؟';
+          instrEl.className = 'inline-block px-3.5 py-1.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-200 border border-amber-400/40';
+        }
+
+        const wordEl = document.getElementById('stroop-word');
+        wordEl.textContent = wordColor.name;
+        wordEl.style.color = inkColor.hex;
+
+        const btnsEl = document.getElementById('stroop-buttons');
+        btnsEl.innerHTML = '';
+        shuffle(STROOP_COLORS).forEach(function (c) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = player.isBot;
+          btn.className = `${c.bg} ${c.darkText ? 'text-slate-950' : 'text-white'} border-2 ${c.border} py-3.5 rounded-xl font-black text-xs shadow-md active:scale-90 transition`;
+          btn.textContent = c.name;
+          btn.addEventListener('click', function () { submitStroopAnswer(c); });
+          btnsEl.appendChild(btn);
+        });
+      }
+
+      function submitStroopAnswer(chosenColor) {
+        if (state.isLocked) return;
+        if (chosenColor.id === state.stroopExpectedId) {
+          handleCorrectAnswer('واکنش عالی! نوبت نفر بعدی');
+        } else {
+          handleWrongAnswer(`رنگ اشتباه «${chosenColor.name}» را انتخاب کرد.`, state.stroopExpectedName);
+        }
+      }
+
+      // ==================== ۱۴. هوش مصنوعی ربات‌ها (متناسب با راند ۳۰ ثانیه‌ای) ====================
+      function scheduleBotTurn(bot) {
+        const delay = 1200 + Math.floor(Math.random() * 1600); // 1.2s تا 2.8s
+        state.botTimeoutId = setTimeout(function () {
+          if (state.isLocked || state.players[state.activePlayerIndex].id !== bot.id) return;
+
+          if (bot.hasPassBomb && state.roundTimeLeft <= 8 && Math.random() < 0.45) {
+            bot.hasPassBomb = false;
+            sfx.click();
+            const nextIdx = getNextAliveIndex(state.activePlayerIndex);
+            showToast(`⚡ ${bot.name} بمب را پاس داد!`);
+            state.isLocked = true;
+            state.transitionTimeoutId = setTimeout(function () {
+              hideToast();
+              state.activePlayerIndex = nextIdx;
+              startTurn();
+            }, 580);
+            return;
+          }
+
+          const willSucceed = Math.random() < 0.78;
+
+          if (state.selectedGame === 'quiz' && state.currentQuiz) {
+            const correct = state.currentQuiz.correctText;
+            if (willSucceed) {
+              submitQuizAnswer(correct, null);
+            } else {
+              const wrongs = state.currentQuiz.shuffledOptions.filter(function (o) { return o !== correct; });
+              submitQuizAnswer(wrongs[Math.floor(Math.random() * wrongs.length)], null);
+            }
+          } else if (state.selectedGame === 'words') {
+            const validCandidates = getAvailableWords(state.requiredCategory, state.requiredLetter, state.usedWords);
+            if (willSucceed && validCandidates.length > 0) {
+              const chosen = validCandidates[Math.floor(Math.random() * validCandidates.length)].disp;
+              document.getElementById('word-input').value = chosen;
+              submitWordAnswer(chosen);
+            } else {
+              const sampleDisp = validCandidates.length ? validCandidates[0].disp : `کلمه‌ای با «${state.requiredLetter}»`;
+              handleWrongAnswer(`نتوانست کلمه معتبری در دسته «${WORD_CATEGORIES[state.requiredCategory].label}» با حرف «${state.requiredLetter}» پیدا کند.`, `مثلاً: ${sampleDisp}`);
+            }
+          } else if (state.selectedGame === 'math') {
+            if (willSucceed) {
+              state.mathInput = String(state.mathAnswer);
+              renderMathDisplay();
+              submitMathAnswer(state.mathInput);
+            } else {
+              const wrongAns = String(state.mathAnswer + (Math.random() < 0.5 ? 2 : 3));
+              state.mathInput = wrongAns;
+              renderMathDisplay();
+              submitMathAnswer(wrongAns);
+            }
+          } else if (state.selectedGame === 'stroop') {
+            if (willSucceed) {
+              const correctObj = STROOP_COLORS.find(function (c) { return c.id === state.stroopExpectedId; });
+              submitStroopAnswer(correctObj || STROOP_COLORS[0]);
+            } else {
+              const wrongs = STROOP_COLORS.filter(function (c) { return c.id !== state.stroopExpectedId; });
+              submitStroopAnswer(wrongs[Math.floor(Math.random() * wrongs.length)]);
+            }
+          }
+        }, delay);
+      }
+
+      // ==================== ۱۵. امتیازات، قهرمانی و کانفتی ====================
+      function recordMatchScores(champion) {
+        const gameKey = state.selectedGame;
+        let championBreakdown = null;
+
+        state.players.forEach(function (p) {
+          if (p.isBot) return;
+          const isChamp = p.id === champion.id;
+          const champPts = isChamp ? 120 : 0;
+          const finalWinPts = isChamp ? 50 : 0;
+          const survivePts = p.roundsSurvived * 25;
+          const correctPts = p.correctCount * 15;
+          const bonusPts = p.speedComboBonus;
+          const totalEarned = champPts + finalWinPts + survivePts + correctPts + bonusPts;
+
+          const key = 'u_' + normalizePersian(p.name).toLowerCase();
+          if (!state.lbData[key]) {
+            state.lbData[key] = {
+              key: key,
+              name: p.name,
+              avatar: p.avatar,
+              total: 0,
+              wins: 0,
+              bestStreak: 0,
+              games: { quiz: 0, words: 0, math: 0, stroop: 0 }
+            };
+          }
+          const rec = state.lbData[key];
+          rec.name = p.name;
+          rec.avatar = p.avatar;
+          rec.total += totalEarned;
+          if (isChamp) rec.wins += 1;
+          if (p.bestStreak > (rec.bestStreak || 0)) rec.bestStreak = p.bestStreak;
+          if (!rec.games) rec.games = { quiz: 0, words: 0, math: 0, stroop: 0 };
+          rec.games[gameKey] = (rec.games[gameKey] || 0) + totalEarned;
+
+          if (isChamp) {
+            championBreakdown = {
+              champPts: champPts,
+              finalWinPts: finalWinPts,
+              survivePts: survivePts,
+              correctPts: correctPts,
+              bonusPts: bonusPts,
+              totalEarned: totalEarned
+            };
+          }
+        });
+
+        savePersistent(STORAGE_KEY_LB, state.lbData);
+        updateLobbyRankMini();
+        return championBreakdown;
+      }
+
+      function showVictory(champion) {
+        clearAllTimers();
+        sfx.victory();
+        haptic('success');
+
+        const breakdown = recordMatchScores(champion);
+
+        document.getElementById('game-screen').classList.add('hidden');
+        document.getElementById('round-end-modal').classList.add('hidden');
+        document.getElementById('victory-screen').classList.remove('hidden');
+
+        document.getElementById('winner-avatar').textContent = champion.avatar;
+        document.getElementById('winner-name').textContent = champion.name;
+        document.getElementById('winner-subtitle').textContent = `تنها بازمانده پس از ${toFa(state.totalRounds)} راند بمب ۳۰ ثانیه‌ای!`;
+        document.getElementById('stat-rounds').textContent = toFa(state.totalRounds);
+        document.getElementById('stat-correct').textContent = toFa(champion.correctCount);
+
+        const ptsEl = document.getElementById('stat-earned-pts');
+        const bdEl = document.getElementById('victory-score-breakdown');
+        if (breakdown) {
+          ptsEl.textContent = `+${toFa(breakdown.totalEarned)}`;
+          bdEl.classList.remove('hidden');
+          bdEl.innerHTML = `
+            <div class="flex justify-between"><span>👑 قهرمانی + پیروزی فینال:</span><b class="text-amber-300">+${toFa(breakdown.champPts + breakdown.finalWinPts)}</b></div>
+            <div class="flex justify-between"><span>🛡️ زنده ماندن در ${toFa(champion.roundsSurvived)} راند:</span><b class="text-cyan-300">+${toFa(breakdown.survivePts)}</b></div>
+            <div class="flex justify-between"><span>✅ ${toFa(champion.correctCount)} پاسخ درست + کمبو/سرعت:</span><b class="text-emerald-300">+${toFa(breakdown.correctPts + breakdown.bonusPts)}</b></div>
+          `;
+        } else {
+          ptsEl.textContent = 'ربات';
+          bdEl.classList.add('hidden');
+        }
+
+        const standings = [champion].concat(state.eliminationOrder.slice().reverse());
+        const list = document.getElementById('final-standings-list');
+        list.innerHTML = '';
+        standings.forEach(function (p, idx) {
+          const rank = idx + 1;
+          const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : `${toFa(rank)}.`;
+          const row = document.createElement('div');
+          row.className = rank === 1
+            ? 'flex items-center justify-between px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/40'
+            : 'flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-800';
+          row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-sm font-black w-5 text-center">${medal}</span>
+              <span class="text-base">${p.avatar}</span>
+              <span class="text-xs font-bold text-white truncate">${escapeHtml(p.name)}</span>
+            </div>
+            <span class="text-[10px] font-semibold ${rank === 1 ? 'text-amber-300' : 'text-slate-400'} shrink-0">
+              ${rank === 1 ? 'قهرمان 👑' : `حذف در راند ${toFa(p.eliminatedInRound)}`}
+            </span>
+          `;
+          list.appendChild(row);
+        });
+
+        launchConfetti();
+      }
+
+      function launchConfetti() {
+        const canvas = document.getElementById('confetti-canvas');
+        if (!canvas) return;
+        canvas.classList.remove('hidden');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const colors = ['#38bdf8', '#10b981', '#fbbf24', '#f43f5e', '#a855f7'];
+        const pieces = Array.from({ length: 75 }, function () {
+          return {
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height - canvas.height,
+            w: 6 + Math.random() * 6,
+            h: 9 + Math.random() * 7,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            vy: 2.5 + Math.random() * 3.5,
+            vx: -1.5 + Math.random() * 3,
+            rot: Math.random() * 360,
+            vrot: -4 + Math.random() * 8
+          };
+        });
+        let frames = 0;
+        function draw() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          pieces.forEach(function (p) {
+            p.y += p.vy; p.x += p.vx; p.rot += p.vrot;
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rot * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+          });
+          if (++frames < 190) requestAnimationFrame(draw);
+          else canvas.classList.add('hidden');
+        }
+        draw();
+      }
+
+      // ==================== ۱۶. دعوت دوستان و جدول امتیازات ====================
+      function getInviteLink() {
+        const me = getPrimaryUserProfile();
+        const bot = (state.config.botUsername || 'SurvivalArenaGameBot').replace(/^@/, '').trim();
+        const app = (state.config.appShortName || 'play').trim();
+        const safeUid = encodeURIComponent(me.name.replace(/\s+/g, '_'));
+        return `https://t.me/${bot}/${app}?startapp=inv_${safeUid}`;
+      }
+
+      function claimDailyInviteReward() {
+        const today = new Date().toISOString().slice(0, 10);
+        if (state.config.lastInviteRewardDate === today) return false;
+        state.config.lastInviteRewardDate = today;
+        savePersistent(STORAGE_KEY_CFG, state.config);
+
+        const me = getPrimaryUserProfile();
+        if (!state.lbData[me.key]) {
+          state.lbData[me.key] = { key: me.key, name: me.name, avatar: me.avatar, total: 0, wins: 0, bestStreak: 0, games: { quiz: 0, words: 0, math: 0, stroop: 0 } };
+        }
+        state.lbData[me.key].total += 50;
+        savePersistent(STORAGE_KEY_LB, state.lbData);
+        updateLobbyRankMini();
+        return true;
+      }
+
+      function openInviteModal() {
+        sfx.click(); haptic('impact');
+        document.getElementById('invite-link-preview').value = getInviteLink();
+        document.getElementById('cfg-bot-username').value = state.config.botUsername || 'SurvivalArenaGameBot';
+        document.getElementById('cfg-app-shortname').value = state.config.appShortName || 'play';
+        document.getElementById('invite-modal').classList.remove('hidden');
+      }
+
+      function openLeaderboardModal() {
+        sfx.click(); haptic('impact');
+        renderLeaderboard();
+        document.getElementById('leaderboard-modal').classList.remove('hidden');
+      }
+
+      function renderLeaderboard() {
+        document.querySelectorAll('.lb-scope-btn').forEach(function (btn) {
+          const active = btn.dataset.scope === state.lbScope;
+          btn.className = active
+            ? 'lb-scope-btn py-1.5 rounded-lg text-xs font-black bg-cyan-500/20 text-cyan-300 border border-cyan-400/35 transition'
+            : 'lb-scope-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+        });
+        document.querySelectorAll('.lb-filter-btn').forEach(function (btn) {
+          const active = btn.dataset.filter === state.lbFilter;
+          btn.className = active
+            ? 'lb-filter-btn px-2.5 py-1 rounded-xl text-[11px] font-black bg-amber-500/20 text-amber-300 border border-amber-400/40 shrink-0'
+            : 'lb-filter-btn px-2.5 py-1 rounded-xl text-[11px] font-bold bg-slate-900 text-slate-400 border border-slate-800 shrink-0';
+        });
+
+        const localEntries = Object.values(state.lbData);
+        const entries = state.lbScope === 'global' ? localEntries.concat(SEASONAL_RIVALS) : localEntries.slice();
+        const getScore = function (e) {
+          return state.lbFilter === 'all' ? (e.total || 0) : ((e.games && e.games[state.lbFilter]) || 0);
+        };
+        entries.sort(function (a, b) { return getScore(b) - getScore(a); });
+
+        const podiumEl = document.getElementById('lb-podium');
+        podiumEl.innerHTML = '';
+        [1, 0, 2].forEach(function (idx) {
+          const p = entries[idx];
+          const card = document.createElement('div');
+          if (!p) {
+            card.className = 'rounded-2xl bg-slate-900/40 border border-slate-800/60 p-2 text-center opacity-40';
+            card.innerHTML = '<div class="text-lg">—</div><div class="text-[10px] text-slate-500">خالی</div>';
+          } else {
+            const isFirst = idx === 0;
+            const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉';
+            card.className = isFirst
+              ? 'rounded-2xl bg-gradient-to-b from-amber-500/25 to-slate-900 border-2 border-amber-400/60 p-2.5 text-center shadow-lg'
+              : 'rounded-2xl bg-slate-900/80 border border-slate-700/80 p-2 text-center';
+            card.innerHTML = `
+              <div class="text-sm">${medal}</div>
+              <div class="${isFirst ? 'text-2xl' : 'text-xl'} my-0.5">${p.avatar}</div>
+              <div class="text-[11px] font-black text-white truncate">${escapeHtml(p.name)}</div>
+              <div class="text-xs font-black ${isFirst ? 'text-amber-300' : 'text-cyan-300'} mt-0.5">${toFa(getScore(p))}</div>
+            `;
+          }
+          podiumEl.appendChild(card);
+        });
+
+        const listEl = document.getElementById('lb-list');
+        listEl.innerHTML = '';
+        if (entries.length === 0) {
+          listEl.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">هنوز امتیازی روی این دستگاه ثبت نشده است.</div>';
+        } else {
+          const meKey = getPrimaryUserProfile().key;
+          entries.forEach(function (e, i) {
+            const tier = getTier(e.total || 0);
+            const isMe = e.key === meKey;
+            const row = document.createElement('div');
+            row.className = isMe
+              ? 'flex items-center justify-between px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/50'
+              : 'flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950/70 border border-slate-800/90';
+            row.innerHTML = `
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-5 text-center text-xs font-black text-slate-400">${toFa(i + 1)}</span>
+                <span class="text-base">${e.avatar}</span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-white truncate">${escapeHtml(e.name)} ${isMe ? '<span class="text-[9px] text-cyan-300">(شما)</span>' : ''}</div>
+                  <div class="text-[10px] ${tier.color}">${tier.icon} ${tier.name} • ${toFa(e.wins || 0)} برد</div>
+                </div>
+              </div>
+              <div class="text-xs font-black text-amber-300 shrink-0">${toFa(getScore(e))} امتیاز</div>
+            `;
+            listEl.appendChild(row);
+          });
+        }
+
+        const me = getPrimaryUserProfile();
+        const myRec = state.lbData[me.key] || { total: 0, wins: 0, bestStreak: 0 };
+        const myRankIdx = entries.findIndex(function (e) { return e.key === me.key; });
+        const myRankStr = myRankIdx >= 0 ? `#${toFa(myRankIdx + 1)}` : '—';
+        const tier = getTier(myRec.total);
+        const nextTier = getNextTier(myRec.total);
+        const progressPct = nextTier ? Math.min(100, Math.round((myRec.total / nextTier.min) * 100)) : 100;
+
+        document.getElementById('lb-my-card').innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">${me.avatar}</span>
+              <div>
+                <div class="font-black text-white">${escapeHtml(me.name)} <span class="text-cyan-400">(${myRankStr})</span></div>
+                <div class="text-[10px] ${tier.color}">${tier.icon} ${tier.name} • بهترین استریک: ${toFa(myRec.bestStreak || 0)}</div>
+              </div>
+            </div>
+            <div class="text-left">
+              <div class="font-black text-amber-300">${toFa(myRec.total)} امتیاز</div>
+              <div class="text-[10px] text-slate-400">${toFa(myRec.wins || 0)} قهرمانی</div>
+            </div>
+          </div>
+          <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+            <div class="h-full bg-gradient-to-l from-cyan-400 to-emerald-400" style="width:${progressPct}%"></div>
+          </div>
+          <div class="text-[10px] text-slate-400 flex justify-between">
+            <span>${nextTier ? `تا رده ${nextTier.icon} ${nextTier.name}: ${toFa(nextTier.min - myRec.total)} امتیاز` : '👑 به بالاترین رده آرنا رسیدید!'}</span>
+            <span>${toFa(progressPct)}٪</span>
+          </div>
+        `;
+      }
+
+      // ==================== ۱۷. راه‌اندازی و اتصال رویدادها ====================
+      function initApp() {
+        document.getElementById('lobby-quiz-count').textContent = `${toFa(QUIZ_BANK.length)} سوال`;
+
+        let tgName = '';
+        try {
+          if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) {
+            tgName = String(tg.initDataUnsafe.user.first_name).trim();
+          }
+        } catch (e) {}
+
+        state.lobbyPlayers = [
+          { name: tgName || 'بازیکن ۱', avatar: '🦁', isBot: false },
+          { name: 'سارا (ربات)', avatar: '🦊', isBot: true },
+          { name: 'کیان (ربات)', avatar: '🐼', isBot: true },
+          { name: 'النا (ربات)', avatar: '🦅', isBot: true }
+        ];
+
+        syncFromTelegramCloud(STORAGE_KEY_LB, function (data) {
+          state.lbData = Object.assign({}, state.lbData, data);
+          updateLobbyRankMini();
+        });
+        syncFromTelegramCloud(STORAGE_KEY_CFG, function (cfg) {
+          state.config = Object.assign({}, state.config, cfg);
+        });
+
+        checkReferralDeepLink();
+        renderLobbyPlayers();
+        updateGameSelectorUI();
+        updateLobbyRankMini();
+
+        // انتخاب بازی
+        document.querySelectorAll('.game-mode-card').forEach(function (card) {
+          card.addEventListener('click', function () {
+            sfx.click(); haptic('impact');
+            state.selectedGame = card.dataset.game;
+            updateGameSelectorUI();
+          });
+        });
+
+        // تعداد بازیکنان
+        document.getElementById('dec-players-btn').addEventListener('click', function () {
+          if (state.lobbyPlayers.length > 2) {
+            sfx.click(); haptic('impact');
+            state.lobbyPlayers.pop();
+            renderLobbyPlayers();
+          }
+        });
+        document.getElementById('inc-players-btn').addEventListener('click', function () {
+          if (state.lobbyPlayers.length < 8) {
+            sfx.click(); haptic('impact');
+            const idx = state.lobbyPlayers.length;
+            state.lobbyPlayers.push({ name: BOT_NAMES[idx % BOT_NAMES.length], avatar: AVATARS[idx % AVATARS.length], isBot: true });
+            renderLobbyPlayers();
+          }
+        });
+
+        // کنترل‌های اصلی بازی
+        document.getElementById('start-game-btn').addEventListener('click', startTournament);
+        document.getElementById('next-round-btn').addEventListener('click', proceedNextRound);
+        document.getElementById('pass-bomb-btn').addEventListener('click', handlePassBomb);
+
+        // راهنمای بمب کلمات
+        document.getElementById('word-hint-btn').addEventListener('click', function () {
+          const player = state.players[state.activePlayerIndex];
+          if (state.isLocked || !player || player.isBot || !player.hasWordHint) return;
+          const cands = getAvailableWords(state.requiredCategory, state.requiredLetter, state.usedWords);
+          if (cands.length === 0) return;
+          player.hasWordHint = false;
+          sfx.click(); haptic('impact');
+          const hintWord = cands[Math.floor(Math.random() * cands.length)].disp;
+          document.getElementById('word-hint-btn').disabled = true;
+          document.getElementById('word-hint-btn').textContent = '💡 مصرف شد';
+          showWordInlineAlert(`💡 راهنما: یک کلمه مجاز با «${hintWord.slice(0, 2)}...» شروع می‌شود (${toFa(hintWord.length)} حرف)`, true);
+        });
+
+        // فرم بمب کلمات
+        document.getElementById('word-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          const player = state.players[state.activePlayerIndex];
+          if (!player || player.isBot || state.isLocked) return;
+          submitWordAnswer(document.getElementById('word-input').value);
+        });
+
+        // کیبورد عددی ریاضی
+        document.querySelectorAll('.numpad-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const player = state.players[state.activePlayerIndex];
+            if (!player || player.isBot || state.isLocked) return;
+            sfx.click(); haptic('impact');
+            const k = btn.dataset.key;
+            if (k === 'clear') state.mathInput = '';
+            else if (k === 'back') state.mathInput = state.mathInput.slice(0, -1);
+            else if (k === 'submit') submitMathAnswer(state.mathInput);
+            else if (state.mathInput.length < 5) state.mathInput += k;
+            renderMathDisplay();
+          });
+        });
+
+        // کیبورد دسکتاپ برای ریاضی
+        window.addEventListener('keydown', function (e) {
+          if (document.getElementById('game-screen').classList.contains('hidden')) return;
+          if (state.selectedGame !== 'math' || state.isLocked) return;
+          const player = state.players[state.activePlayerIndex];
+          if (!player || player.isBot) return;
+
+          if (e.key >= '0' && e.key <= '9' && state.mathInput.length < 5) {
+            state.mathInput += e.key;
+            renderMathDisplay();
+          } else if (e.key === 'Backspace') {
+            state.mathInput = state.mathInput.slice(0, -1);
+            renderMathDisplay();
+          } else if (e.key === 'Enter') {
+            submitMathAnswer(state.mathInput);
+          }
+        });
+
+        // صدا
+        function toggleSound() {
+          sfx.enabled = !sfx.enabled;
+          const icon = sfx.enabled ? '🔊' : '🔇';
+          document.getElementById('lobby-sound-btn').textContent = icon;
+          document.getElementById('game-sound-btn').textContent = icon;
+          if (sfx.enabled) sfx.click();
+        }
+        document.getElementById('lobby-sound-btn').addEventListener('click', toggleSound);
+        document.getElementById('game-sound-btn').addEventListener('click', toggleSound);
+
+        // مودال قوانین و بنر
+        document.getElementById('open-rules-btn').addEventListener('click', function () { sfx.click(); document.getElementById('rules-modal').classList.remove('hidden'); });
+        document.getElementById('close-rules-btn').addEventListener('click', function () { sfx.click(); document.getElementById('rules-modal').classList.add('hidden'); });
+        document.getElementById('rules-ok-btn').addEventListener('click', function () { sfx.click(); document.getElementById('rules-modal').classList.add('hidden'); });
+        document.getElementById('close-referral-banner').addEventListener('click', function () { document.getElementById('referral-banner').classList.add('hidden'); });
+
+        // مودال دعوت دوستان
+        document.getElementById('open-invite-btn').addEventListener('click', openInviteModal);
+        document.getElementById('victory-invite-btn').addEventListener('click', openInviteModal);
+        document.getElementById('close-invite-btn').addEventListener('click', function () { sfx.click(); document.getElementById('invite-modal').classList.add('hidden'); });
+
+        document.getElementById('save-bot-cfg-btn').addEventListener('click', function () {
+          const b = document.getElementById('cfg-bot-username').value.replace(/^@/, '').trim();
+          const a = document.getElementById('cfg-app-shortname').value.trim();
+          if (b && a) {
+            state.config.botUsername = b;
+            state.config.appShortName = a;
+            savePersistent(STORAGE_KEY_CFG, state.config);
+            document.getElementById('invite-link-preview').value = getInviteLink();
+            showToast('✅ تنظیمات لینک مینی‌اپ ذخیره شد!', 1800);
+          }
+        });
+
+        document.getElementById('copy-invite-btn').addEventListener('click', function () {
+          sfx.click(); haptic('success');
+          const link = getInviteLink();
+          const ta = document.createElement('textarea');
+          ta.value = link;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta);
+          const rewarded = claimDailyInviteReward();
+          showToast(rewarded ? '📋 لینک کپی شد! (+۵۰ امتیاز هدیه دعوت)' : '📋 لینک دعوت کپی شد!', 2200);
+        });
+
+        document.getElementById('send-telegram-invite-btn').addEventListener('click', function () {
+          sfx.click(); haptic('success');
+          const me = getPrimaryUserProfile();
+          const pts = (state.lbData[me.key] && state.lbData[me.key].total) || 0;
+          const tier = getTier(pts);
+          const link = getInviteLink();
+          const text = `💣 بیا تو «آرنا بقا» با هم رقابت کنیم! من الان رده ${tier.icon} ${tier.name} با ${toFa(pts)} امتیاز هستم. می‌تونی تو بمب ۳۰ ثانیه‌ای منو شکست بدی؟`;
+          const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+          if (claimDailyInviteReward()) showToast('🎁 +۵۰ امتیاز هدیه دعوت ثبت شد!', 2000);
+          try {
+            if (canUseTgFeature('6.1') && typeof tg.openTelegramLink === 'function') {
+              tg.openTelegramLink(shareUrl);
+              return;
+            }
+          } catch (e) {}
+          window.open(shareUrl, '_blank');
+        });
+
+        // مودال جدول امتیازات
+        document.getElementById('open-leaderboard-btn').addEventListener('click', openLeaderboardModal);
+        document.getElementById('victory-lb-btn').addEventListener('click', openLeaderboardModal);
+        document.getElementById('close-leaderboard-btn').addEventListener('click', function () { sfx.click(); document.getElementById('leaderboard-modal').classList.add('hidden'); });
+
+        document.querySelectorAll('.lb-scope-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () { sfx.click(); state.lbScope = btn.dataset.scope; renderLeaderboard(); });
+        });
+        document.querySelectorAll('.lb-filter-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () { sfx.click(); state.lbFilter = btn.dataset.filter; renderLeaderboard(); });
+        });
+
+        // ریست آمار محلی
+        document.getElementById('open-reset-confirm-btn').addEventListener('click', function () { sfx.click(); document.getElementById('reset-confirm-modal').classList.remove('hidden'); });
+        document.getElementById('cancel-reset-btn').addEventListener('click', function () { sfx.click(); document.getElementById('reset-confirm-modal').classList.add('hidden'); });
+        document.getElementById('confirm-reset-btn').addEventListener('click', function () {
+          sfx.click();
+          state.lbData = {};
+          savePersistent(STORAGE_KEY_LB, {});
+          updateLobbyRankMini();
+          renderLeaderboard();
+          document.getElementById('reset-confirm-modal').classList.add('hidden');
+          showToast('🗑️ آمار محلی با موفقیت پاک شد.', 1800);
+        });
+
+        // خروج به لابی و بازی مجدد
+        document.getElementById('quit-game-btn').addEventListener('click', function () {
+          sfx.click(); clearAllTimers(); hideToast();
+          document.getElementById('game-screen').classList.add('hidden');
+          document.getElementById('round-end-modal').classList.add('hidden');
+          document.getElementById('lobby-screen').classList.remove('hidden');
+        });
+        document.getElementById('play-again-btn').addEventListener('click', function () {
+          sfx.click();
+          document.getElementById('victory-screen').classList.add('hidden');
+          document.getElementById('lobby-screen').classList.remove('hidden');
+        });
+
+        // اشتراک نتیجه
+        document.getElementById('share-result-btn').addEventListener('click', function () {
+          sfx.click();
+          const winner = document.getElementById('winner-name').textContent;
+          const gameName = GAME_META[state.selectedGame].title;
+          const link = getInviteLink();
+          const shareText = `🏆 در تورنمنت «آرنا بقا (${gameName})»، «${winner}» پس از ${toFa(state.totalRounds)} راند بمب ۳۰ ثانیه‌ای قهرمان شد! تو هم می‌تونی زنده بمونی؟`;
+          const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(shareText)}`;
+          try {
+            if (canUseTgFeature('6.1') && typeof tg.openTelegramLink === 'function') {
+              tg.openTelegramLink(shareUrl);
+              return;
+            }
+          } catch (e) {}
+          const ta = document.createElement('textarea');
+          ta.value = `${shareText}\n${link}`;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (e) {}
+          document.body.removeChild(ta);
+          showToast('📋 متن نتیجه و لینک دعوت کپی شد!', 2000);
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', initApp);
+    })();
+  </script>
+</body>
+</html>
