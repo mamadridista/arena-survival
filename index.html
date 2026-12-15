@@ -1,3 +1,5 @@
+
+
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -165,6 +167,16 @@
           </button>
         </div>
 
+        <!-- انتخاب حالت بازی: آنلاین گروهی یا تک‌گوشی آفلاین -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-950/90 p-1.5 rounded-2xl border border-slate-800">
+          <button id="mode-tab-online" type="button" class="py-2 px-2.5 rounded-xl text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 transition flex items-center justify-center gap-1.5">
+            <span>🌐</span><span>آنلاین گروهی (اتاق)</span>
+          </button>
+          <button id="mode-tab-local" type="button" class="py-2 px-2.5 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5">
+            <span>📱</span><span>روی یک گوشی / ربات</span>
+          </button>
+        </div>
+
         <!-- انتخاب یکی از ۴ بازی -->
         <div class="glass-card rounded-2xl p-3 shadow-md">
           <div class="flex items-center justify-between mb-2">
@@ -210,8 +222,62 @@
           </div>
         </div>
 
-        <!-- تنظیمات بازیکنان (۲ تا ۸ نفر) -->
-        <div class="glass-card rounded-2xl p-3 shadow-md">
+        <!-- پنل ۱: لابی آنلاین گروهی (ساخت اتاق و ورود همزمان) -->
+        <div id="online-lobby-panel" class="glass-card rounded-2xl p-3 shadow-md space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span id="online-status-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+              <span id="online-status-text" class="text-[11px] font-bold text-slate-300">در حال اتصال به سرور آنلاین...</span>
+            </div>
+            <span class="text-[10px] font-extrabold text-emerald-400">۲ تا ۸ بازیکن همزمان</span>
+          </div>
+
+          <!-- هشدار راهنما در صورت نبود تنظیمات سرور روی هاست خارجی -->
+          <div id="online-config-warning" class="hidden rounded-xl bg-amber-500/15 border border-amber-400/40 p-2.5 text-[11px] text-amber-200 leading-relaxed">
+            ⚠️ برای فعال‌سازی بازی آنلاین روی GitHub Pages، باید مشخصات پروژه رایگان ابری خود را داخل متغیر <code dir="ltr" class="bg-slate-950 px-1 rounded">EXTERNAL_FIREBASE_CONFIG</code> در فایل <b>index.html</b> قرار دهید.
+          </div>
+
+          <!-- پروفایل شما در بازی آنلاین -->
+          <div class="flex items-center gap-2 bg-slate-950/75 border border-slate-800 rounded-xl p-2">
+            <button id="online-my-avatar-btn" type="button" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-xl shrink-0 transition active:scale-90">🦁</button>
+            <div class="flex-1 min-w-0">
+              <div class="text-[10px] text-slate-400 font-bold mb-0.5">نام نمایشی شما در اتاق:</div>
+              <input id="online-my-name-input" type="text" maxlength="16" placeholder="نام شما..." class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-lg px-2.5 py-1 text-xs font-bold text-white outline-none" />
+            </div>
+          </div>
+
+          <!-- ساخت اتاق جدید -->
+          <button id="create-room-btn" type="button" class="w-full py-3 px-4 rounded-2xl bg-gradient-to-l from-emerald-500 via-teal-500 to-cyan-500 hover:brightness-110 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2 transition active:scale-[0.98] disabled:opacity-45">
+            <span>➕</span>
+            <span id="create-room-btn-label">ساخت اتاق آنلاین کوییز بقا</span>
+          </button>
+
+          <!-- ورود با کد ۵ حرفی اتاق -->
+          <form id="join-room-form" class="flex items-center gap-2" autocomplete="off">
+            <input id="join-room-code-input" type="text" dir="ltr" maxlength="6" placeholder="کد اتاق (مثلاً A7K9M)" class="flex-1 bg-slate-950/90 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2.5 text-xs font-black tracking-widest uppercase text-center text-cyan-300 outline-none" />
+            <button id="join-room-btn" type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs shrink-0 transition active:scale-95 disabled:opacity-45">ورود به اتاق</button>
+          </form>
+
+          <!-- لیست اتاق‌های باز برای عضویت سریع -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold text-slate-300">🚪 اتاق‌های منتظر بازیکن:</span>
+              <span class="text-[10px] text-slate-500">به‌روزرسانی زنده</span>
+            </div>
+            <div id="open-rooms-list" class="space-y-1.5 max-h-28 overflow-y-auto pr-0.5">
+              <div class="text-[11px] text-slate-500 text-center py-2">اتاق بازی در حال انتظار یافت نشد؛ اولین اتاق را بسازید!</div>
+            </div>
+          </div>
+
+          <!-- نمایش شناسه کاربری کامل برای بازی چندنفره -->
+          <div class="pt-1 border-t border-slate-800/80 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+            <span class="shrink-0">شناسه کاربری:</span>
+            <span id="online-uid-text" dir="ltr" class="font-mono text-slate-400 break-all text-left">—</span>
+          </div>
+        </div>
+
+        <!-- پنل ۲: تنظیمات بازیکنان روی یک گوشی (۲ تا ۸ نفر) -->
+        <div id="local-lobby-panel" class="hidden glass-card rounded-2xl p-3 shadow-md">
           <div class="flex items-center justify-between mb-2.5">
             <span class="text-xs font-extrabold text-slate-200">👥 شرکت‌کنندگان (۲ تا ۸ نفر):</span>
             <div class="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
@@ -221,19 +287,91 @@
             </div>
           </div>
 
-          <div id="players-setup-list" class="space-y-1.5 max-h-[32dvh] overflow-y-auto pr-0.5"></div>
+          <div id="players-setup-list" class="space-y-1.5 max-h-[30dvh] overflow-y-auto pr-0.5"></div>
           <p class="text-[10px] text-slate-400 mt-2 text-center">
             روی آواتار بزنید تا تغییر کند • هر اسلات می‌تواند <b>بازیکن</b> یا <b>ربات</b> باشد.
           </p>
         </div>
       </div>
 
-      <!-- دکمه شروع تورنمنت -->
-      <div class="pt-1 pb-1">
+      <!-- دکمه شروع تورنمنت (مخصوص حالت آفلاین) -->
+      <div id="local-start-wrapper" class="hidden pt-1 pb-1">
         <button id="start-game-btn" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-l from-emerald-500 via-teal-500 to-cyan-500 hover:brightness-110 text-slate-950 font-black text-base shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 transition active:scale-[0.98]">
           <span>🚀</span>
           <span id="start-btn-label">شروع تورنمنت کوییز بقا</span>
         </button>
+      </div>
+    </section>
+
+    <!-- ==================== ۱.۵ اتاق انتظار آنلاین (Waiting Room) ==================== -->
+    <section id="online-room-screen" class="hidden flex-1 flex flex-col justify-between gap-3 animate-pop">
+      <div class="space-y-2.5">
+        <!-- هدر اتاق -->
+        <header class="glass-card rounded-2xl p-3 flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <h2 class="text-sm font-black text-white">اتاق آنلاین آرنا بقا</h2>
+            </div>
+            <div id="room-game-badge" class="text-[11px] font-bold text-cyan-300 mt-0.5">🧠 کوییز بقا</div>
+          </div>
+          <button id="room-leave-btn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-black transition active:scale-95">
+            خروج از اتاق
+          </button>
+        </header>
+
+        <!-- کارت کد اتاق و ارسال مستقیم به گروه تلگرام -->
+        <div class="glass-card rounded-2xl p-3.5 border border-cyan-500/35 text-center space-y-2.5">
+          <div class="text-[11px] font-bold text-slate-400">کد اختصاصی اتاق (به دوستانتان بدهید یا لینک را در گروه بفرستید):</div>
+          <div class="flex items-center justify-center gap-2">
+            <div id="room-code-display" dir="ltr" class="px-5 py-2 rounded-2xl bg-slate-950 border-2 border-cyan-400/60 text-2xl font-black tracking-[0.25em] text-cyan-300">A7K9M</div>
+            <button id="room-copy-code-btn" type="button" class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-black text-white transition active:scale-95">📋 کپی کد</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="room-share-tg-btn" type="button" class="py-2.5 px-3 rounded-xl bg-[#2aabee] hover:bg-sky-400 text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-md transition active:scale-95">
+              <span>✈️</span><span>ارسال به گروه تلگرام</span>
+            </button>
+            <button id="room-copy-link-btn" type="button" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black text-xs flex items-center justify-center gap-1.5 transition active:scale-95">
+              <span>🔗</span><span>کپی لینک جوین</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- تغییر نوع بازی توسط میزبان -->
+        <div id="room-host-game-picker" class="hidden glass-card rounded-2xl p-2.5">
+          <div class="text-[11px] font-bold text-slate-400 mb-1.5">🎮 تغییر نوع بازی اتاق (مخصوص میزبان):</div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" data-room-game="quiz" class="room-game-btn py-1.5 rounded-xl text-[11px] font-black border border-cyan-400 bg-cyan-500/20 text-cyan-200">🧠 کوییز</button>
+            <button type="button" data-room-game="words" class="room-game-btn py-1.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900 text-slate-300">🔤 کلمات</button>
+            <button type="button" data-room-game="math" class="room-game-btn py-1.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900 text-slate-300">🔢 ریاضی</button>
+            <button type="button" data-room-game="stroop" class="room-game-btn py-1.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900 text-slate-300">🎨 رنگ‌ها</button>
+          </div>
+        </div>
+
+        <!-- لیست اعضای حاضر در اتاق -->
+        <div class="glass-card rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-slate-200">👥 اعضای اتاق (زنده):</span>
+            <span id="room-players-count" class="text-xs font-black text-emerald-400">۱ از ۸ نفر</span>
+          </div>
+          <div id="online-room-players-list" class="space-y-1.5 max-h-[30dvh] overflow-y-auto pr-0.5"></div>
+        </div>
+      </div>
+
+      <!-- دکمه‌های پایین اتاق انتظار -->
+      <div class="space-y-2 pb-1">
+        <div id="room-host-controls" class="hidden space-y-2">
+          <button id="room-add-bot-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 font-black text-xs transition active:scale-95">
+            🤖 افزودن ربات هوشمند به اتاق
+          </button>
+          <button id="room-start-game-btn" type="button" disabled class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-l from-emerald-500 via-teal-500 to-cyan-500 hover:brightness-110 text-slate-950 font-black text-base shadow-lg shadow-emerald-500/25 transition active:scale-[0.98] disabled:opacity-40">
+            🚀 شروع بازی آنلاین (حداقل ۲ نفر)
+          </button>
+        </div>
+        <div id="room-guest-waiting-msg" class="hidden glass-card rounded-2xl p-3.5 text-center border border-cyan-400/35">
+          <div class="text-xs font-black text-cyan-300 animate-pulse">⏳ شما با موفقیت وارد اتاق شدید!</div>
+          <div class="text-[11px] text-slate-400 mt-1">منتظر بمانید تا میزبان اتاق بازی را شروع کند...</div>
+        </div>
       </div>
     </section>
 
@@ -291,6 +429,9 @@
             <div id="timer-progress-bar" class="h-full bg-gradient-to-l from-emerald-400 to-cyan-400 transition-all duration-300" style="width: 100%;"></div>
           </div>
         </div>
+
+        <!-- بنر وضعیت نوبت در حالت آنلاین گروهی -->
+        <div id="online-turn-banner" class="hidden rounded-2xl px-3 py-2 text-center text-xs font-black border transition-all"></div>
       </div>
 
       <!-- ناحیه اختصاصی هر یک از ۴ بازی -->
@@ -524,6 +665,9 @@
         <button id="next-round-btn" type="button" class="mt-4 w-full py-3.5 rounded-2xl bg-gradient-to-l from-indigo-500 to-cyan-500 hover:brightness-110 text-slate-950 font-black text-sm shadow-lg shadow-cyan-500/20 transition active:scale-[0.98]">
           شروع راند بعدی (۳۰ ثانیه جدید) ⬅️
         </button>
+        <div id="waiting-host-next-msg" class="hidden mt-4 py-3 px-3 rounded-2xl bg-slate-900/90 border border-slate-700 text-center text-xs font-bold text-cyan-300 animate-pulse">
+          ⏳ منتظر شروع راند بعدی توسط میزبان اتاق...
+        </div>
       </div>
     </div>
 
@@ -583,15 +727,42 @@
     <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 hidden"></canvas>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
     (function () {
       'use strict';
 
-      // ==================== ۱. تنظیمات ثابت و اتصال ایمن به تلگرام ====================
+      // ==================== ۱. تنظیمات ثابت، تلگرام و اتصال آنلاین ابری ====================
       const ROUND_DURATION = 30; // تایمر مشترک ۳۰ ثانیه‌ای برای هر راند
       const DANGER_THRESHOLD = 10; // هشدار قرمز در ۱۰ ثانیه پایانی
-      const STORAGE_KEY_LB = 'arena_baqa_lb_v3';
-      const STORAGE_KEY_CFG = 'arena_baqa_cfg_v3';
+      const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'arena-baqa-telegram';
+
+      // 👇 اگر فایل را روی GitHub Pages قرار دادید، تنظیمات رایگان پروژه Firebase خود را اینجا جایگزین null کنید:
+      const EXTERNAL_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDJPqm2rS8vaZRgpuOgMtVGpCt8B-WjIcE",
+  authDomain: "arena-baqa.firebaseapp.com",
+  projectId: "arena-baqa",
+  storageBucket: "arena-baqa.firebasestorage.app",
+  messagingSenderId: "645232865127",
+  appId: "1:645232865127:web:2779e867cab45180b889c2",
+  measurementId: "G-1P1P039P5H"
+};
+      // مثال:
+      // const EXTERNAL_FIREBASE_CONFIG = {
+      //   apiKey: "AIza...",
+      //   authDomain: "your-app.firebaseapp.com",
+      //   projectId: "your-app",
+      //   storageBucket: "your-app.appspot.com",
+      //   messagingSenderId: "123456789",
+      //   appId: "1:123456789:web:abcdef"
+      // };
+
+      let fbApp = null;
+      let fbAuth = null;
+      let fbDb = null;
 
       function getTg() {
         try {
@@ -603,7 +774,6 @@
 
       const tg = getTg();
 
-      // بررسی پشتیبانی نسخه SDK تلگرام قبل از فراخوانی قابلیت‌های جدید
       function canUseTgFeature(minVersion) {
         try {
           return Boolean(tg && typeof tg.isVersionAtLeast === 'function' && tg.isVersionAtLeast(minVersion));
@@ -634,41 +804,6 @@
             tg.HapticFeedback.notificationOccurred('warning');
           } else if (typeof tg.HapticFeedback.impactOccurred === 'function') {
             tg.HapticFeedback.impactOccurred('light');
-          }
-        } catch (e) {}
-      }
-
-      function savePersistent(key, obj) {
-        const str = JSON.stringify(obj);
-        try { localStorage.setItem(key, str); } catch (e) {}
-        try {
-          // قابلیت CloudStorage فقط از نسخه 6.9 به بعد تلگرام پشتیبانی می‌شود
-          if (canUseTgFeature('6.9') && tg.CloudStorage && typeof tg.CloudStorage.setItem === 'function' && str.length < 3900) {
-            tg.CloudStorage.setItem(key, str, function () {});
-          }
-        } catch (e) {}
-      }
-
-      function loadPersistentSync(key, fallback) {
-        try {
-          const raw = localStorage.getItem(key);
-          if (raw) return JSON.parse(raw);
-        } catch (e) {}
-        return fallback;
-      }
-
-      function syncFromTelegramCloud(key, onLoaded) {
-        try {
-          if (canUseTgFeature('6.9') && tg.CloudStorage && typeof tg.CloudStorage.getItem === 'function') {
-            tg.CloudStorage.getItem(key, function (err, val) {
-              if (!err && val) {
-                try {
-                  const parsed = JSON.parse(val);
-                  localStorage.setItem(key, val);
-                  onLoaded(parsed);
-                } catch (e) {}
-              }
-            });
           }
         } catch (e) {}
       }
@@ -1221,8 +1356,31 @@
 
       // ==================== ۶. وضعیت مرکزی (State) ====================
       const state = {
+        playMode: 'online', // 'online' | 'local'
         selectedGame: 'quiz',
         lobbyPlayers: [],
+        myOnlineAvatar: '🦁',
+        myOnlineName: 'بازیکن ۱',
+
+        // وضعیت سرویس آنلاین (Firestore)
+        fbUser: null,
+        fbUid: null,
+        fbStatus: 'connecting', // 'connecting' | 'ready' | 'no_config' | 'error'
+        currentRoomId: null,
+        currentRoomData: null,
+        unsubRoom: null,
+        unsubOpenRooms: null,
+        unsubLeaderboard: null,
+        openRooms: [],
+        pendingDeepLinkRoom: null,
+        onlineSubmitting: false,
+        lastRenderedTurnId: null,
+        lastRenderedToastId: null,
+        lastSoundTickSec: -1,
+        onlineTickIntervalId: null,
+        recordedMatchId: null,
+
+        // وضعیت حالت بازی (مشترک / آفلاین)
         players: [],
         eliminationOrder: [],
         currentRound: 1,
@@ -1252,12 +1410,12 @@
         stroopExpectedId: '',
         stroopExpectedName: '',
 
-        lbData: loadPersistentSync(STORAGE_KEY_LB, {}),
-        config: loadPersistentSync(STORAGE_KEY_CFG, {
-          botUsername: 'SurvivalArenaGameBot',
+        lbData: {},
+        config: {
+          botUsername: 'SurvivalArenaBot',
           appShortName: 'play',
           lastInviteRewardDate: ''
-        }),
+        },
         lbScope: 'global',
         lbFilter: 'all'
       };
@@ -1287,8 +1445,16 @@
         return copy;
       }
 
+      function generateRoomCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let code = '';
+        for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+        return code;
+      }
+
       function clearAllTimers() {
         if (state.roundTimerId) { clearInterval(state.roundTimerId); state.roundTimerId = null; }
+        if (state.onlineTickIntervalId) { clearInterval(state.onlineTickIntervalId); state.onlineTickIntervalId = null; }
         if (state.botTimeoutId) { clearTimeout(state.botTimeoutId); state.botTimeoutId = null; }
         if (state.transitionTimeoutId) { clearTimeout(state.transitionTimeoutId); state.transitionTimeoutId = null; }
         const overlay = document.getElementById('danger-edge-overlay');
@@ -1312,13 +1478,17 @@
         if (el) el.classList.add('hidden');
       }
 
-      function getNextAliveIndex(fromIndex) {
-        const len = state.players.length;
+      function getNextAliveIndexFrom(playersArr, fromIndex) {
+        const len = playersArr.length;
         for (let step = 1; step <= len; step++) {
           const idx = (fromIndex + step) % len;
-          if (!state.players[idx].eliminated) return idx;
+          if (!playersArr[idx].eliminated) return idx;
         }
         return fromIndex;
+      }
+
+      function getNextAliveIndex(fromIndex) {
+        return getNextAliveIndexFrom(state.players, fromIndex);
       }
 
       function getComboMultiplier(streak) {
@@ -1328,7 +1498,215 @@
         return 1;
       }
 
-      // ==================== ۸. لابی و Deep Link ====================
+      function copyTextToClipboard(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      // ==================== ۷.۵ لایه اتصال و همگام‌سازی ابری (Firestore) ====================
+      async function initFirebase() {
+        let cfg = null;
+        try {
+          if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+            cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          } else if (EXTERNAL_FIREBASE_CONFIG) {
+            cfg = EXTERNAL_FIREBASE_CONFIG;
+          }
+        } catch (e) {
+          cfg = null;
+        }
+
+        if (!cfg || !cfg.apiKey) {
+          state.fbStatus = 'no_config';
+          updateOnlineStatusUI();
+          return;
+        }
+
+        try {
+          fbApp = initializeApp(cfg);
+          fbAuth = getAuth(fbApp);
+          fbDb = getFirestore(fbApp);
+
+          // احراز هویت اجباری قبل از هرگونه عملیات دیتابیس
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(fbAuth, __initial_auth_token);
+          } else {
+            await signInAnonymously(fbAuth);
+          }
+
+          state.fbUser = fbAuth.currentUser;
+          state.fbUid = state.fbUser ? state.fbUser.uid : null;
+          state.fbStatus = state.fbUser ? 'ready' : 'error';
+          updateOnlineStatusUI();
+
+          if (state.fbUser) {
+            loadUserConfigFromCloud();
+            subscribeGlobalLeaderboard();
+            subscribeOpenRooms();
+
+            if (state.pendingDeepLinkRoom) {
+              const targetCode = state.pendingDeepLinkRoom;
+              state.pendingDeepLinkRoom = null;
+              joinOnlineRoom(targetCode);
+            }
+          }
+        } catch (err) {
+          console.error('Online service init failed:', err);
+          state.fbStatus = 'error';
+          updateOnlineStatusUI();
+        }
+      }
+
+      function updateOnlineStatusUI() {
+        const dot = document.getElementById('online-status-dot');
+        const txt = document.getElementById('online-status-text');
+        const warn = document.getElementById('online-config-warning');
+        const createBtn = document.getElementById('create-room-btn');
+        const joinBtn = document.getElementById('join-room-btn');
+        const uidEl = document.getElementById('online-uid-text');
+
+        if (uidEl) uidEl.textContent = state.fbUid || 'آفلاین';
+
+        if (state.fbStatus === 'ready') {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+          txt.textContent = 'متصل به سرور آنلاین (آماده بازی گروهی)';
+          txt.className = 'text-[11px] font-bold text-emerald-300';
+          warn.classList.add('hidden');
+          createBtn.disabled = false;
+          joinBtn.disabled = false;
+        } else if (state.fbStatus === 'no_config') {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+          txt.textContent = 'تنظیمات سرور آنلاین وارد نشده است';
+          txt.className = 'text-[11px] font-bold text-amber-300';
+          warn.classList.remove('hidden');
+          createBtn.disabled = true;
+          joinBtn.disabled = true;
+        } else if (state.fbStatus === 'error') {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+          txt.textContent = 'خطا در اتصال به سرور آنلاین';
+          txt.className = 'text-[11px] font-bold text-rose-300';
+          warn.classList.add('hidden');
+          createBtn.disabled = true;
+          joinBtn.disabled = true;
+        } else {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+          txt.textContent = 'در حال اتصال به سرور آنلاین...';
+          createBtn.disabled = true;
+          joinBtn.disabled = true;
+        }
+      }
+
+      async function loadUserConfigFromCloud() {
+        if (!state.fbUser || !fbDb) return;
+        try {
+          const ref = doc(fbDb, 'artifacts', APP_ID, 'users', state.fbUid, 'settings', 'config');
+          const snap = await getDoc(ref);
+          if (snap.exists()) {
+            state.config = Object.assign({}, state.config, snap.data());
+          }
+        } catch (e) {}
+      }
+
+      async function saveUserConfigToCloud() {
+        if (!state.fbUser || !fbDb) return;
+        try {
+          const ref = doc(fbDb, 'artifacts', APP_ID, 'users', state.fbUid, 'settings', 'config');
+          await setDoc(ref, state.config, { merge: true });
+        } catch (e) {}
+      }
+
+      function subscribeGlobalLeaderboard() {
+        if (!state.fbUser || !fbDb) return;
+        if (state.unsubLeaderboard) { state.unsubLeaderboard(); state.unsubLeaderboard = null; }
+        const colRef = collection(fbDb, 'artifacts', APP_ID, 'public', 'data', 'leaderboard');
+        state.unsubLeaderboard = onSnapshot(colRef, function (snap) {
+          const nextMap = Object.assign({}, state.lbData);
+          snap.forEach(function (d) {
+            const data = d.data();
+            if (data && data.key) nextMap[data.key] = data;
+          });
+          state.lbData = nextMap;
+          updateLobbyRankMini();
+          if (!document.getElementById('leaderboard-modal').classList.contains('hidden')) {
+            renderLeaderboard();
+          }
+        }, function (err) {
+          console.error('Leaderboard sync error:', err);
+        });
+      }
+
+      async function saveLeaderboardEntryToCloud(rec) {
+        if (!state.fbUser || !fbDb || !rec || !rec.key) return;
+        try {
+          const docId = encodeURIComponent(rec.key).replace(/[^a-zA-Z0-9_-]/g, '_');
+          const ref = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'leaderboard', docId);
+          await setDoc(ref, rec, { merge: true });
+        } catch (e) {
+          console.error('Save leaderboard error:', e);
+        }
+      }
+
+      function subscribeOpenRooms() {
+        if (!state.fbUser || !fbDb) return;
+        if (state.unsubOpenRooms) { state.unsubOpenRooms(); state.unsubOpenRooms = null; }
+        const roomsCol = collection(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms');
+        state.unsubOpenRooms = onSnapshot(roomsCol, function (snap) {
+          const now = Date.now();
+          const list = [];
+          snap.forEach(function (d) {
+            const r = d.data();
+            // فیلتر اتاق‌های فعال در انتظار بازیکن (تا ۳۰ دقیقه گذشته) در حافظه JS
+            if (r && r.status === 'waiting' && Array.isArray(r.players) && r.players.length > 0 && r.players.length < 8) {
+              if (!r.updatedAt || (now - r.updatedAt) < 30 * 60 * 1000) {
+                list.push(r);
+              }
+            }
+          });
+          list.sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+          state.openRooms = list;
+          renderOpenRoomsList();
+        }, function (err) {
+          console.error('Open rooms sync error:', err);
+        });
+      }
+
+      function renderOpenRoomsList() {
+        const listEl = document.getElementById('open-rooms-list');
+        if (!listEl) return;
+        if (state.openRooms.length === 0) {
+          listEl.innerHTML = '<div class="text-[11px] text-slate-500 text-center py-2">اتاق بازی در حال انتظار یافت نشد؛ اولین اتاق را بسازید!</div>';
+          return;
+        }
+        listEl.innerHTML = '';
+        state.openRooms.slice(0, 6).forEach(function (r) {
+          const host = r.players[0] || { name: 'میزبان', avatar: '🦁' };
+          const meta = GAME_META[r.gameType] || GAME_META.quiz;
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800';
+          row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-base shrink-0">${host.avatar}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-black text-white truncate">${escapeHtml(host.name)} <span dir="ltr" class="text-[10px] font-mono text-cyan-400">#${escapeHtml(r.roomId)}</span></div>
+                <div class="text-[10px] text-slate-400">${meta.badge} • ${toFa(r.players.length)}/۸ نفر</div>
+              </div>
+            </div>
+            <button type="button" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-300 text-[11px] font-black shrink-0 transition active:scale-95">ورود</button>
+          `;
+          row.querySelector('button').addEventListener('click', function () {
+            joinOnlineRoom(r.roomId);
+          });
+          listEl.appendChild(row);
+        });
+      }
+
+      // ==================== ۸. لابی، انتخاب حالت و Deep Link ====================
       function checkReferralDeepLink() {
         let startParam = '';
         try {
@@ -1339,9 +1717,20 @@
         if (!startParam) {
           try {
             const params = new URLSearchParams(window.location.search);
-            startParam = params.get('startapp') || '';
+            startParam = params.get('startapp') || (params.get('room') ? 'room_' + params.get('room') : '');
           } catch (e) {}
         }
+
+        if (startParam && startParam.indexOf('room_') === 0) {
+          const code = startParam.slice(5).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+          if (code.length >= 4) {
+            state.pendingDeepLinkRoom = code;
+            setPlayMode('online');
+            showToast(`🚪 در حال ورود خودکار به اتاق ${code}...`, 2200);
+          }
+          return;
+        }
+
         if (startParam && startParam.indexOf('inv_') === 0) {
           let inviter = startParam.slice(4);
           try { inviter = decodeURIComponent(inviter); } catch (e) {}
@@ -1353,17 +1742,28 @@
         }
       }
 
+      function setPlayMode(mode) {
+        state.playMode = mode;
+        const isOnline = mode === 'online';
+        document.getElementById('mode-tab-online').className = isOnline
+          ? 'py-2 px-2.5 rounded-xl text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 transition flex items-center justify-center gap-1.5'
+          : 'py-2 px-2.5 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5';
+        document.getElementById('mode-tab-local').className = !isOnline
+          ? 'py-2 px-2.5 rounded-xl text-xs font-black bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 transition flex items-center justify-center gap-1.5'
+          : 'py-2 px-2.5 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5';
+
+        document.getElementById('online-lobby-panel').classList.toggle('hidden', !isOnline);
+        document.getElementById('local-lobby-panel').classList.toggle('hidden', isOnline);
+        document.getElementById('local-start-wrapper').classList.toggle('hidden', isOnline);
+      }
+
       function getPrimaryUserProfile() {
+        const nameInput = document.getElementById('online-my-name-input');
         const p0 = state.lobbyPlayers[0];
-        let tgFirst = '';
-        try {
-          if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name) {
-            tgFirst = String(tg.initDataUnsafe.user.first_name).trim();
-          }
-        } catch (e) {}
-        const name = (p0 && p0.name && p0.name.trim()) ? p0.name.trim() : (tgFirst || 'بازیکن ۱');
-        const avatar = p0 ? p0.avatar : '🦁';
-        const key = 'u_' + normalizePersian(name).toLowerCase();
+        const typedName = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : '';
+        const name = typedName || (p0 && p0.name && p0.name.trim()) || state.myOnlineName || 'بازیکن ۱';
+        const avatar = state.playMode === 'online' ? state.myOnlineAvatar : (p0 ? p0.avatar : '🦁');
+        const key = state.fbUid ? ('uid_' + state.fbUid) : ('u_' + normalizePersian(name).toLowerCase());
         return { key: key, name: name, avatar: avatar };
       }
 
@@ -1384,6 +1784,7 @@
             : 'game-mode-card text-right p-2.5 rounded-xl border border-slate-700/90 bg-slate-900/70 hover:border-slate-600 transition active:scale-[0.98]';
         });
         document.getElementById('start-btn-label').textContent = `شروع تورنمنت ${GAME_META[state.selectedGame].title}`;
+        document.getElementById('create-room-btn-label').textContent = `ساخت اتاق آنلاین ${GAME_META[state.selectedGame].title}`;
       }
 
       function renderLobbyPlayers() {
@@ -1434,15 +1835,1131 @@
         });
       }
 
-      // ==================== ۹. موتور اصلی تورنمنت و راند ۳۰ ثانیه‌ای ====================
+      // ==================== ۸.۵ تولیدکننده چالش‌های مشترک (آفلاین و آنلاین) ====================
+      function buildQuizChallenge(usedIndicesArr) {
+        const usedSet = new Set(usedIndicesArr || []);
+        if (usedSet.size >= QUIZ_BANK.length) usedSet.clear();
+        let qIdx = 0;
+        let tries = 0;
+        do {
+          qIdx = Math.floor(Math.random() * QUIZ_BANK.length);
+          tries++;
+        } while (usedSet.has(qIdx) && tries < 500);
+        usedSet.add(qIdx);
+
+        const raw = QUIZ_BANK[qIdx];
+        const correctText = raw[1][raw[2]];
+        return {
+          quizIndex: qIdx,
+          usedQuizIndices: Array.from(usedSet),
+          questionText: raw[0],
+          category: raw[3],
+          options: shuffle(raw[1]),
+          correctText: correctText
+        };
+      }
+
+      function buildInitialWordsChallenge(prevUsedWords) {
+        const usedSet = new Set(prevUsedWords || []);
+        const startCat = WORD_CAT_IDS[Math.floor(Math.random() * WORD_CAT_IDS.length)];
+        const allInCat = Array.from(WORD_INDEX[startCat].entries());
+        const unused = allInCat.filter(function (pair) { return !usedSet.has(pair[0]); });
+        const pool = unused.length ? unused : allInCat;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        usedSet.add(picked[0]);
+
+        const nextStep = computeNextWordLetterAndCat(picked[0][picked[0].length - 1], startCat, usedSet);
+        return {
+          wordChain: [{ word: picked[1], catId: startCat }],
+          usedWords: Array.from(usedSet),
+          requiredLetter: nextStep.letter,
+          requiredCategory: nextStep.catId,
+          wordTurnLives: 3,
+          wordAlertText: '',
+          wordAlertIsHint: false
+        };
+      }
+
+      function computeNextWordLetterAndCat(lastLetter, prevCatId, usedSet) {
+        const validCats = WORD_CAT_IDS.filter(function (catId) {
+          return getAvailableWords(catId, lastLetter, usedSet).length > 0;
+        });
+        if (validCats.length > 0) {
+          const diffCats = validCats.filter(function (c) { return c !== prevCatId; });
+          const pool = diffCats.length > 0 ? diffCats : validCats;
+          return { letter: lastLetter, catId: pool[Math.floor(Math.random() * pool.length)], rotated: false };
+        }
+        const commonLetters = ['ا', 'ب', 'پ', 'ت', 'خ', 'د', 'ر', 'ز', 'س', 'ش', 'ف', 'ق', 'ک', 'گ', 'ل', 'م', 'ن', 'و', 'ه', 'ی'];
+        const shuffledLetters = shuffle(commonLetters);
+        for (let i = 0; i < shuffledLetters.length; i++) {
+          const letter = shuffledLetters[i];
+          const cats = WORD_CAT_IDS.filter(function (catId) {
+            return getAvailableWords(catId, letter, usedSet).length > 0;
+          });
+          if (cats.length > 0) {
+            return { letter: letter, catId: cats[Math.floor(Math.random() * cats.length)], rotated: true };
+          }
+        }
+        return { letter: 'س', catId: 'food', rotated: true };
+      }
+
+      function buildMathChallenge(roundNum, turnsInRound) {
+        const difficulty = Math.min(3, 1 + Math.floor((roundNum + turnsInRound / 3) / 2));
+        let expr = '';
+        let ans = 0;
+        if (difficulty === 1) {
+          const a = 5 + Math.floor(Math.random() * 20);
+          const b = 3 + Math.floor(Math.random() * 18);
+          if (Math.random() < 0.5) { expr = `${a} + ${b}`; ans = a + b; }
+          else { const big = Math.max(a, b), small = Math.min(a, b); expr = `${big} - ${small}`; ans = big - small; }
+        } else if (difficulty === 2) {
+          const op = Math.random();
+          if (op < 0.45) {
+            const a = 3 + Math.floor(Math.random() * 9);
+            const b = 3 + Math.floor(Math.random() * 9);
+            expr = `${a} × ${b}`; ans = a * b;
+          } else if (op < 0.75) {
+            const b = 2 + Math.floor(Math.random() * 8);
+            const q = 3 + Math.floor(Math.random() * 11);
+            expr = `${b * q} ÷ ${b}`; ans = q;
+          } else {
+            const a = 15 + Math.floor(Math.random() * 45);
+            const b = 10 + Math.floor(Math.random() * 35);
+            expr = `${a} + ${b}`; ans = a + b;
+          }
+        } else {
+          const op = Math.random();
+          if (op < 0.45) {
+            const a = 2 + Math.floor(Math.random() * 8);
+            const b = 2 + Math.floor(Math.random() * 8);
+            const c = 2 + Math.floor(Math.random() * 6);
+            expr = `(${a} + ${b}) × ${c}`; ans = (a + b) * c;
+          } else if (op < 0.75) {
+            const a = 6 + Math.floor(Math.random() * 9);
+            const b = 4 + Math.floor(Math.random() * 9);
+            expr = `${a} × ${b}`; ans = a * b;
+          } else {
+            const b = 3 + Math.floor(Math.random() * 9);
+            const q = 6 + Math.floor(Math.random() * 14);
+            expr = `${b * q} ÷ ${b}`; ans = q;
+          }
+        }
+        return { mathExpr: expr, mathAnswer: ans, mathLevel: difficulty };
+      }
+
+      function buildStroopChallenge() {
+        const mode = Math.random() < 0.5 ? 'ink' : 'meaning';
+        const wordColor = STROOP_COLORS[Math.floor(Math.random() * STROOP_COLORS.length)];
+        const otherColors = STROOP_COLORS.filter(function (c) { return c.id !== wordColor.id; });
+        const inkColor = otherColors[Math.floor(Math.random() * otherColors.length)];
+        const expected = mode === 'ink' ? inkColor : wordColor;
+        return {
+          stroopMode: mode,
+          stroopWordName: wordColor.name,
+          stroopInkHex: inkColor.hex,
+          stroopExpectedId: expected.id,
+          stroopExpectedName: expected.name,
+          stroopButtonIds: shuffle(STROOP_COLORS.map(function (c) { return c.id; }))
+        };
+      }
+
+      function buildChallengeForGame(gameType, roundNum, turnsInRound, prevChallenge) {
+        if (gameType === 'quiz') {
+          return buildQuizChallenge(prevChallenge && prevChallenge.usedQuizIndices ? prevChallenge.usedQuizIndices : []);
+        }
+        if (gameType === 'words') {
+          return buildInitialWordsChallenge(prevChallenge && prevChallenge.usedWords ? prevChallenge.usedWords : []);
+        }
+        if (gameType === 'math') {
+          return buildMathChallenge(roundNum, turnsInRound);
+        }
+        return buildStroopChallenge();
+      }
+
+      // ==================== ۸.۶ موتور اتاق آنلاین چندنفره (Real-Time Multiplayer) ====================
+      function getRoomInviteLink(roomId) {
+        const bot = (state.config.botUsername || 'SurvivalArenaBot').replace(/^@/, '').trim();
+        const app = (state.config.appShortName || 'play').trim();
+        return `https://t.me/${bot}/${app}?startapp=room_${roomId}`;
+      }
+
+      async function createOnlineRoom() {
+        if (!state.fbUser || !fbDb) {
+          showToast('⚠️ ابتدا اتصال سرور آنلاین را بررسی کنید.', 2200);
+          return;
+        }
+        sfx.click(); haptic('impact');
+        const me = getPrimaryUserProfile();
+        const roomId = generateRoomCode();
+        const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', roomId);
+
+        const initialRoom = {
+          roomId: roomId,
+          hostUid: state.fbUid,
+          gameType: state.selectedGame,
+          status: 'waiting',
+          matchId: 'm_' + Date.now(),
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+          players: [{
+            uid: state.fbUid,
+            name: me.name,
+            avatar: me.avatar,
+            isBot: false,
+            eliminated: false,
+            eliminatedInRound: null,
+            correctCount: 0,
+            roundsSurvived: 0,
+            streak: 0,
+            bestStreak: 0,
+            speedComboBonus: 0,
+            hasPassBomb: true,
+            hasWordHint: true
+          }],
+          eliminationOrder: [],
+          currentRound: 1,
+          totalRounds: 1,
+          activePlayerIndex: 0,
+          roundEndsAt: 0,
+          turnStartedAt: 0,
+          turnsInRound: 0,
+          turnId: '',
+          toastId: '',
+          toastMsg: '',
+          challenge: null,
+          lastEliminated: null,
+          championUid: null
+        };
+
+        try {
+          await setDoc(roomRef, initialRoom);
+          enterOnlineRoomSubscription(roomId);
+        } catch (err) {
+          console.error('Create room error:', err);
+          showToast('❌ خطا در ساخت اتاق آنلاین.', 2200);
+        }
+      }
+
+      async function joinOnlineRoom(rawCode) {
+        if (!state.fbUser || !fbDb) {
+          showToast('⚠️ اتصال به سرور آنلاین برقرار نیست.', 2200);
+          return;
+        }
+        const roomId = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (roomId.length < 4) {
+          showToast('⚠️ کد اتاق معتبر وارد کنید.', 1800);
+          return;
+        }
+
+        sfx.click(); haptic('impact');
+        const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', roomId);
+        try {
+          const snap = await getDoc(roomRef);
+          if (!snap.exists()) {
+            showToast(`❌ اتاقی با کد ${roomId} پیدا نشد!`, 2200);
+            return;
+          }
+          const room = snap.data();
+          const alreadyIn = (room.players || []).some(function (p) { return p.uid === state.fbUid; });
+
+          if (!alreadyIn) {
+            if (room.status !== 'waiting') {
+              showToast('⏳ این اتاق هم‌اکنون در حال بازی است!', 2200);
+              return;
+            }
+            if ((room.players || []).length >= 8) {
+              showToast('🚫 ظرفیت این اتاق (۸ نفر) تکمیل شده است.', 2200);
+              return;
+            }
+            const me = getPrimaryUserProfile();
+            const updatedPlayers = (room.players || []).concat([{
+              uid: state.fbUid,
+              name: me.name,
+              avatar: me.avatar,
+              isBot: false,
+              eliminated: false,
+              eliminatedInRound: null,
+              correctCount: 0,
+              roundsSurvived: 0,
+              streak: 0,
+              bestStreak: 0,
+              speedComboBonus: 0,
+              hasPassBomb: true,
+              hasWordHint: true
+            }]);
+            await updateDoc(roomRef, {
+              players: updatedPlayers,
+              updatedAt: Date.now()
+            });
+          }
+
+          enterOnlineRoomSubscription(roomId);
+        } catch (err) {
+          console.error('Join room error:', err);
+          showToast('❌ خطا در ورود به اتاق.', 2200);
+        }
+      }
+
+      function enterOnlineRoomSubscription(roomId) {
+        if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
+        state.playMode = 'online';
+        state.currentRoomId = roomId;
+        state.lastRenderedTurnId = null;
+        state.lastRenderedToastId = null;
+
+        const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', roomId);
+        state.unsubRoom = onSnapshot(roomRef, function (snap) {
+          if (!snap.exists()) {
+            leaveOnlineRoomUI('🚪 اتاق توسط میزبان بسته شد.');
+            return;
+          }
+          const room = snap.data();
+          state.currentRoomData = room;
+          handleOnlineRoomSnapshot(room);
+        }, function (err) {
+          console.error('Room listener error:', err);
+          showToast('⚠️ خطا در ارتباط زنده با اتاق.', 2000);
+        });
+      }
+
+      async function leaveOnlineRoom() {
+        sfx.click();
+        const roomId = state.currentRoomId;
+        const room = state.currentRoomData;
+        if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
+        clearAllTimers();
+
+        if (state.fbUser && fbDb && roomId && room) {
+          try {
+            const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', roomId);
+            if (room.status === 'waiting') {
+              const remaining = (room.players || []).filter(function (p) { return p.uid !== state.fbUid; });
+              const remainingHumans = remaining.filter(function (p) { return !p.isBot; });
+              if (remainingHumans.length === 0) {
+                await deleteDoc(roomRef);
+              } else {
+                const newHost = room.hostUid === state.fbUid ? remainingHumans[0].uid : room.hostUid;
+                await updateDoc(roomRef, { players: remaining, hostUid: newHost, updatedAt: Date.now() });
+              }
+            }
+          } catch (e) {}
+        }
+        leaveOnlineRoomUI();
+      }
+
+      function leaveOnlineRoomUI(msg) {
+        if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
+        clearAllTimers();
+        hideToast();
+        state.currentRoomId = null;
+        state.currentRoomData = null;
+        state.lastRenderedTurnId = null;
+        document.getElementById('online-room-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.add('hidden');
+        document.getElementById('round-end-modal').classList.add('hidden');
+        document.getElementById('victory-screen').classList.add('hidden');
+        document.getElementById('online-turn-banner').classList.add('hidden');
+        document.getElementById('lobby-screen').classList.remove('hidden');
+        if (msg) showToast(msg, 2200);
+      }
+
+      async function addBotToOnlineRoom() {
+        const room = state.currentRoomData;
+        if (!state.fbUser || !fbDb || !room || room.hostUid !== state.fbUid || room.status !== 'waiting') return;
+        if ((room.players || []).length >= 8) {
+          showToast('🚫 ظرفیت اتاق پر است (حداکثر ۸ نفر).', 1800);
+          return;
+        }
+        sfx.click(); haptic('impact');
+        const idx = room.players.length;
+        const botPlayer = {
+          uid: 'bot_' + Date.now() + '_' + idx,
+          name: BOT_NAMES[idx % BOT_NAMES.length],
+          avatar: AVATARS[(idx + 2) % AVATARS.length],
+          isBot: true,
+          eliminated: false,
+          eliminatedInRound: null,
+          correctCount: 0,
+          roundsSurvived: 0,
+          streak: 0,
+          bestStreak: 0,
+          speedComboBonus: 0,
+          hasPassBomb: true,
+          hasWordHint: true
+        };
+        try {
+          const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', room.roomId);
+          await updateDoc(roomRef, {
+            players: room.players.concat([botPlayer]),
+            updatedAt: Date.now()
+          });
+        } catch (e) {}
+      }
+
+      async function changeOnlineRoomGame(gameType) {
+        const room = state.currentRoomData;
+        if (!state.fbUser || !fbDb || !room || room.hostUid !== state.fbUid || room.status !== 'waiting') return;
+        sfx.click();
+        try {
+          const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', room.roomId);
+          await updateDoc(roomRef, { gameType: gameType, updatedAt: Date.now() });
+        } catch (e) {}
+      }
+
+      async function startOnlineTournament() {
+        const room = state.currentRoomData;
+        if (!state.fbUser || !fbDb || !room || room.hostUid !== state.fbUid) return;
+        if (!room.players || room.players.length < 2) {
+          showToast('⚠️ حداقل ۲ بازیکن برای شروع لازم است!', 1800);
+          return;
+        }
+        sfx.click(); haptic('impact');
+
+        const resetPlayers = room.players.map(function (p) {
+          return Object.assign({}, p, {
+            eliminated: false,
+            eliminatedInRound: null,
+            correctCount: 0,
+            roundsSurvived: 0,
+            streak: 0,
+            bestStreak: 0,
+            speedComboBonus: 0,
+            hasPassBomb: true,
+            hasWordHint: true
+          });
+        });
+
+        const firstChallenge = buildChallengeForGame(room.gameType, 1, 1, null);
+        const now = Date.now();
+        const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', room.roomId);
+
+        try {
+          await updateDoc(roomRef, {
+            status: 'playing',
+            matchId: 'm_' + now,
+            players: resetPlayers,
+            eliminationOrder: [],
+            currentRound: 1,
+            totalRounds: resetPlayers.length - 1,
+            activePlayerIndex: 0,
+            roundEndsAt: now + ROUND_DURATION * 1000,
+            turnStartedAt: now,
+            turnsInRound: 1,
+            turnId: 'r1_t1_' + now,
+            toastId: 'start_' + now,
+            toastMsg: '🚀 تورنمنت آنلاین آغاز شد!',
+            challenge: firstChallenge,
+            lastEliminated: null,
+            championUid: null,
+            updatedAt: now
+          });
+        } catch (err) {
+          console.error('Start online tournament error:', err);
+          showToast('❌ خطا در شروع بازی آنلاین.', 2000);
+        }
+      }
+
+      function handleOnlineRoomSnapshot(room) {
+        if (room.toastId && room.toastId !== state.lastRenderedToastId && room.toastMsg) {
+          state.lastRenderedToastId = room.toastId;
+          showToast(room.toastMsg, 1800);
+        }
+
+        if (room.status === 'waiting') {
+          clearAllTimers();
+          state.lastRenderedTurnId = null;
+          document.getElementById('lobby-screen').classList.add('hidden');
+          document.getElementById('game-screen').classList.add('hidden');
+          document.getElementById('round-end-modal').classList.add('hidden');
+          document.getElementById('victory-screen').classList.add('hidden');
+          document.getElementById('online-room-screen').classList.remove('hidden');
+          renderOnlineWaitingRoom(room);
+          return;
+        }
+
+        if (room.status === 'playing') {
+          document.getElementById('lobby-screen').classList.add('hidden');
+          document.getElementById('online-room-screen').classList.add('hidden');
+          document.getElementById('round-end-modal').classList.add('hidden');
+          document.getElementById('victory-screen').classList.add('hidden');
+          document.getElementById('game-screen').classList.remove('hidden');
+          renderOnlinePlayingState(room);
+          return;
+        }
+
+        if (room.status === 'round_end') {
+          clearAllTimers();
+          document.getElementById('lobby-screen').classList.add('hidden');
+          document.getElementById('online-room-screen').classList.add('hidden');
+          document.getElementById('victory-screen').classList.add('hidden');
+          document.getElementById('game-screen').classList.remove('hidden');
+          renderOnlineRoundEndModal(room);
+          return;
+        }
+
+        if (room.status === 'victory') {
+          clearAllTimers();
+          document.getElementById('online-room-screen').classList.add('hidden');
+          document.getElementById('online-turn-banner').classList.add('hidden');
+          renderOnlineVictory(room);
+        }
+      }
+
+      function renderOnlineWaitingRoom(room) {
+        const isHost = room.hostUid === state.fbUid;
+        const meta = GAME_META[room.gameType] || GAME_META.quiz;
+
+        document.getElementById('room-code-display').textContent = room.roomId;
+        document.getElementById('room-game-badge').textContent = meta.badge;
+        document.getElementById('room-players-count').textContent = `${toFa(room.players.length)} از ۸ نفر`;
+
+        const picker = document.getElementById('room-host-game-picker');
+        picker.classList.toggle('hidden', !isHost);
+        if (isHost) {
+          document.querySelectorAll('.room-game-btn').forEach(function (btn) {
+            const active = btn.dataset.roomGame === room.gameType;
+            btn.className = active
+              ? 'room-game-btn py-1.5 rounded-xl text-[11px] font-black border border-cyan-400 bg-cyan-500/20 text-cyan-200'
+              : 'room-game-btn py-1.5 rounded-xl text-[11px] font-bold border border-slate-700 bg-slate-900 text-slate-300';
+          });
+        }
+
+        const list = document.getElementById('online-room-players-list');
+        list.innerHTML = '';
+        room.players.forEach(function (p) {
+          const isMe = p.uid === state.fbUid;
+          const isRoomHost = p.uid === room.hostUid;
+          const row = document.createElement('div');
+          row.className = isMe
+            ? 'flex items-center justify-between px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/45'
+            : 'flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950/75 border border-slate-800';
+          row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-lg">${p.avatar}</span>
+              <span class="text-xs font-black text-white truncate">${escapeHtml(p.name)}</span>
+              ${isMe ? '<span class="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-cyan-500/25 text-cyan-200">شما</span>' : ''}
+            </div>
+            <span class="text-[10px] font-black shrink-0 ${isRoomHost ? 'text-amber-300' : (p.isBot ? 'text-purple-300' : 'text-emerald-400')}">
+              ${isRoomHost ? '👑 میزبان' : (p.isBot ? '🤖 ربات' : '● آماده')}
+            </span>
+          `;
+          list.appendChild(row);
+        });
+
+        document.getElementById('room-host-controls').classList.toggle('hidden', !isHost);
+        document.getElementById('room-guest-waiting-msg').classList.toggle('hidden', isHost);
+
+        if (isHost) {
+          const startBtn = document.getElementById('room-start-game-btn');
+          startBtn.disabled = room.players.length < 2;
+          startBtn.textContent = room.players.length < 2
+            ? '🚀 شروع بازی آنلاین (منتظر حداقل ۱ نفر دیگر...)'
+            : `🚀 شروع بازی آنلاین (${toFa(room.players.length)} نفر)`;
+        }
+      }
+
+      function renderOnlinePlayingState(room) {
+        state.selectedGame = room.gameType;
+        state.players = room.players;
+        state.currentRound = room.currentRound;
+        state.totalRounds = room.totalRounds;
+        state.activePlayerIndex = room.activePlayerIndex;
+
+        document.getElementById('hud-game-pill').textContent = `${GAME_META[room.gameType].badge} (آنلاین)`;
+        ['quiz', 'words', 'math', 'stroop'].forEach(function (g) {
+          document.getElementById(`view-${g}`).classList.toggle('hidden', g !== room.gameType);
+        });
+
+        updateRoundHeader();
+        renderPlayersBar();
+
+        const activePlayer = room.players[room.activePlayerIndex] || room.players[0];
+        const isMyTurn = Boolean(activePlayer && !activePlayer.isBot && activePlayer.uid === state.fbUid);
+        const isHost = room.hostUid === state.fbUid;
+
+        document.getElementById('turn-avatar').textContent = activePlayer.avatar;
+        document.getElementById('turn-player-name').textContent = activePlayer.name + (isMyTurn ? ' (شما)' : '');
+        document.getElementById('bot-thinking-pill').classList.toggle('hidden', !activePlayer.isBot);
+
+        const comboEl = document.getElementById('combo-badge');
+        const mult = getComboMultiplier(activePlayer.streak || 0);
+        if (mult > 1) {
+          comboEl.textContent = `🔥 کمبو ×${toFa(mult)}`;
+          comboEl.classList.remove('hidden');
+        } else {
+          comboEl.classList.add('hidden');
+        }
+
+        const passBtn = document.getElementById('pass-bomb-btn');
+        passBtn.disabled = !isMyTurn || !activePlayer.hasPassBomb;
+        passBtn.innerHTML = activePlayer.hasPassBomb ? '<span>⚡</span><span>پاس بمب</span>' : '<span>⚡</span><span>مصرف شد</span>';
+
+        const banner = document.getElementById('online-turn-banner');
+        banner.classList.remove('hidden');
+        if (isMyTurn) {
+          banner.className = 'rounded-2xl px-3 py-2 text-center text-xs font-black border bg-emerald-500/20 border-emerald-400/60 text-emerald-200 animate-pulse';
+          banner.textContent = '🔥 نوبت شماست! سریع پاسخ بده تا بمب منفجر نشه!';
+        } else {
+          banner.className = 'rounded-2xl px-3 py-2 text-center text-xs font-bold border bg-slate-900/90 border-slate-700 text-slate-300';
+          banner.textContent = `👀 نوبت «${activePlayer.name}» است — در حال تماشای زنده...`;
+        }
+
+        // راه‌اندازی تایمر هماهنگ زنده با زمان پایان راند
+        startOnlineCountdownLoop(room);
+
+        // به‌روزرسانی چالش فقط در تغییر نوبت (یا آپدیت وضعیت خطا/جان در بمب کلمات)
+        const ch = room.challenge || {};
+        const isNewTurn = room.turnId !== state.lastRenderedTurnId;
+
+        if (room.gameType === 'words') {
+          state.wordTurnLives = ch.wordTurnLives || 3;
+          updateWordLivesUI();
+          const alertEl = document.getElementById('word-inline-alert');
+          if (ch.wordAlertText) {
+            showWordInlineAlert(ch.wordAlertText, Boolean(ch.wordAlertIsHint));
+          } else {
+            alertEl.classList.add('hidden');
+          }
+          const hintBtn = document.getElementById('word-hint-btn');
+          hintBtn.disabled = !isMyTurn || !activePlayer.hasWordHint;
+          hintBtn.textContent = activePlayer.hasWordHint ? '💡 راهنما' : '💡 مصرف شد';
+        }
+
+        if (isNewTurn) {
+          state.lastRenderedTurnId = room.turnId;
+          state.onlineSubmitting = false;
+          if (state.botTimeoutId) { clearTimeout(state.botTimeoutId); state.botTimeoutId = null; }
+
+          if (isMyTurn) haptic('warning');
+
+          if (room.gameType === 'quiz') {
+            document.getElementById('quiz-category-badge').textContent = ch.category || '🧠 کوییز';
+            document.getElementById('quiz-question-text').textContent = ch.questionText || '';
+            const grid = document.getElementById('quiz-options-grid');
+            grid.innerHTML = '';
+            const labels = ['۱', '۲', '۳', '۴', '۵'];
+            (ch.options || []).forEach(function (optText, idx) {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.disabled = !isMyTurn;
+              btn.dataset.option = optText;
+              btn.className = isMyTurn
+                ? 'quiz-opt-btn w-full text-right px-3.5 py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700/90 hover:border-cyan-400/60 text-xs sm:text-sm font-bold text-slate-100 flex items-center gap-2.5 transition active:scale-[0.98]'
+                : 'quiz-opt-btn w-full text-right px-3.5 py-2.5 rounded-xl bg-slate-900/60 border border-slate-800 text-xs sm:text-sm font-bold text-slate-400 flex items-center gap-2.5 opacity-80';
+              btn.innerHTML = `<span class="w-6 h-6 rounded-lg bg-slate-800 border border-slate-700 text-cyan-300 text-xs font-black flex items-center justify-center shrink-0">${labels[idx]}</span><span class="flex-1 leading-snug">${escapeHtml(optText)}</span>`;
+              btn.addEventListener('click', function () {
+                if (state.playMode === 'online') onlineSubmitQuiz(optText, btn);
+              });
+              grid.appendChild(btn);
+            });
+          } else if (room.gameType === 'words') {
+            renderWordChainUI(ch.wordChain || [], ch.requiredLetter || '', ch.requiredCategory || 'food');
+            const input = document.getElementById('word-input');
+            const submitBtn = document.getElementById('word-submit-btn');
+            input.value = '';
+            input.disabled = !isMyTurn;
+            submitBtn.disabled = !isMyTurn;
+            if (isMyTurn) setTimeout(function () { input.focus(); }, 70);
+          } else if (room.gameType === 'math') {
+            document.getElementById('math-level-badge').textContent = `سطح ${toFa(ch.mathLevel || 1)}`;
+            document.getElementById('math-expression').textContent = `${ch.mathExpr || '2 + 2'} = ?`;
+            state.mathInput = '';
+            renderMathDisplay();
+            document.querySelectorAll('.numpad-btn').forEach(function (btn) { btn.disabled = !isMyTurn; });
+          } else if (room.gameType === 'stroop') {
+            const instrEl = document.getElementById('stroop-instruction');
+            if (ch.stroopMode === 'ink') {
+              instrEl.textContent = '🎨 رنگ نوشته کدام است؟';
+              instrEl.className = 'inline-block px-3.5 py-1.5 rounded-full text-xs font-black bg-cyan-500/20 text-cyan-200 border border-cyan-400/40';
+            } else {
+              instrEl.textContent = '📝 معنی کلمه کدام است؟';
+              instrEl.className = 'inline-block px-3.5 py-1.5 rounded-full text-xs font-black bg-amber-500/20 text-amber-200 border border-amber-400/40';
+            }
+            const wordEl = document.getElementById('stroop-word');
+            wordEl.textContent = ch.stroopWordName || 'قرمز';
+            wordEl.style.color = ch.stroopInkHex || '#ef4444';
+
+            const btnsEl = document.getElementById('stroop-buttons');
+            btnsEl.innerHTML = '';
+            const orderedIds = ch.stroopButtonIds || STROOP_COLORS.map(function (c) { return c.id; });
+            orderedIds.forEach(function (cid) {
+              const c = STROOP_COLORS.find(function (x) { return x.id === cid; });
+              if (!c) return;
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.disabled = !isMyTurn;
+              btn.className = `${c.bg} ${c.darkText ? 'text-slate-950' : 'text-white'} border-2 ${c.border} py-3.5 rounded-xl font-black text-xs shadow-md transition ${isMyTurn ? 'active:scale-90' : 'opacity-65'}`;
+              btn.textContent = c.name;
+              btn.addEventListener('click', function () {
+                if (state.playMode === 'online') onlineSubmitStroop(c);
+              });
+              btnsEl.appendChild(btn);
+            });
+          }
+
+          // فقط میزبان نوبت ربات‌ها را در اتاق آنلاین اجرا می‌کند
+          if (activePlayer.isBot && isHost) {
+            scheduleOnlineBotTurn(room, activePlayer);
+          }
+        }
+      }
+
+      function startOnlineCountdownLoop(room) {
+        if (state.onlineTickIntervalId) { clearInterval(state.onlineTickIntervalId); state.onlineTickIntervalId = null; }
+        state.lastSoundTickSec = -1;
+
+        function tick() {
+          const r = state.currentRoomData;
+          if (!r || r.status !== 'playing') return;
+          const remainingMs = (r.roundEndsAt || 0) - Date.now();
+          const sec = Math.max(0, Math.ceil(remainingMs / 1000));
+          state.roundTimeLeft = sec;
+          updateBombTimerUI();
+
+          if (sec !== state.lastSoundTickSec) {
+            state.lastSoundTickSec = sec;
+            if (sec <= DANGER_THRESHOLD && sec > 0) {
+              sfx.tick(true);
+              haptic('warning');
+            } else if (sec <= 15 && sec > 0) {
+              sfx.tick(false);
+            }
+          }
+
+          if (remainingMs <= 0 && !state.onlineSubmitting) {
+            const active = r.players[r.activePlayerIndex];
+            const isMyTurn = active && !active.isBot && active.uid === state.fbUid;
+            const isHostFallback = r.hostUid === state.fbUid && (active.isBot || remainingMs <= -1400);
+            if (isMyTurn || isHostFallback) {
+              onlineHandleTimeout(r);
+            }
+          }
+        }
+
+        tick();
+        state.onlineTickIntervalId = setInterval(tick, 250);
+      }
+
+      async function onlineAdvanceCorrect(room, toastMessage, customNextChallenge) {
+        if (!state.fbUser || !fbDb || state.onlineSubmitting) return;
+        state.onlineSubmitting = true;
+
+        const playersCopy = room.players.map(function (p) { return Object.assign({}, p); });
+        const player = playersCopy[room.activePlayerIndex];
+        const elapsedSec = (Date.now() - (room.turnStartedAt || Date.now())) / 1000;
+
+        player.correctCount = (player.correctCount || 0) + 1;
+        player.streak = (player.streak || 0) + 1;
+        if (player.streak > (player.bestStreak || 0)) player.bestStreak = player.streak;
+
+        const mult = getComboMultiplier(player.streak);
+        let bonusSuffix = '';
+        if (elapsedSec <= 3.5 || mult > 1) {
+          const speedAdd = elapsedSec <= 3.5 ? 10 : 0;
+          const comboAdd = Math.round(15 * (mult - 1));
+          player.speedComboBonus = (player.speedComboBonus || 0) + speedAdd + comboAdd;
+          bonusSuffix = mult > 1 ? ` (🔥 ×${toFa(mult)})` : ' (⚡ سریع!)';
+          sfx.combo();
+        } else {
+          sfx.success();
+        }
+        haptic('success');
+
+        const nextIdx = getNextAliveIndexFrom(playersCopy, room.activePlayerIndex);
+        const nextTurns = (room.turnsInRound || 1) + 1;
+        const nextChallenge = customNextChallenge || buildChallengeForGame(room.gameType, room.currentRound, nextTurns, room.challenge);
+        const now = Date.now();
+
+        try {
+          const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', room.roomId);
+          await updateDoc(roomRef, {
+            players: playersCopy,
+            activePlayerIndex: nextIdx,
+            turnsInRound: nextTurns,
+            turnStartedAt: now,
+            turnId: `r${room.currentRound}_t${nextTurns}_${now}`,
+            toastId: 'ok_' + now,
+            toastMsg: `✅ ${toastMessage}${bonusSuffix}`,
+            challenge: nextChallenge,
+            updatedAt: now
+          });
+        } catch (err) {
+          console.error('Online advance error:', err);
+          state.onlineSubmitting = false;
+        }
+      }
+
+      async function onlineEliminateCurrentPlayer(room, reasonText, correctAnswerText) {
+        if (!state.fbUser || !fbDb || state.onlineSubmitting) return;
+        state.onlineSubmitting = true;
+        sfx.boom();
+        haptic('error');
+
+        const playersCopy = room.players.map(function (p) { return Object.assign({}, p); });
+        const elimPlayer = playersCopy[room.activePlayerIndex];
+        elimPlayer.eliminated = true;
+        elimPlayer.eliminatedInRound = room.currentRound;
+
+        const newElimOrder = (room.eliminationOrder || []).concat([elimPlayer.uid]);
+        const survivors = playersCopy.filter(function (p) { return !p.eliminated; });
+        survivors.forEach(function (s) { s.roundsSurvived = (s.roundsSurvived || 0) + 1; });
+
+        const now = Date.now();
+        const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', room.roomId);
+
+        const payload = {
+          players: playersCopy,
+          eliminationOrder: newElimOrder,
+          lastEliminated: {
+            uid: elimPlayer.uid,
+            name: elimPlayer.name,
+            avatar: elimPlayer.avatar,
+            reason: reasonText,
+            correctAnswer: correctAnswerText || '—'
+          },
+          updatedAt: now
+        };
+
+        if (survivors.length === 1) {
+          payload.status = 'victory';
+          payload.championUid = survivors[0].uid;
+        } else {
+          payload.status = 'round_end';
+        }
+
+        try {
+          await updateDoc(roomRef, payload);
+        } catch (err) {
+          console.error('Online eliminate error:', err);
+          state.onlineSubmitting = false;
+        }
+      }
+
+      function onlineSubmitQuiz(chosenText, clickedBtn) {
+        const room = state.currentRoomData;
+        if (!room || room.status !== 'playing' || state.onlineSubmitting) return;
+        const ch = room.challenge || {};
+        const correct = ch.correctText;
+
+        document.querySelectorAll('.quiz-opt-btn').forEach(function (b) {
+          b.disabled = true;
+          if (b.dataset.option === correct) {
+            b.className = 'quiz-opt-btn w-full text-right px-3.5 py-2.5 rounded-xl bg-emerald-500/25 border-2 border-emerald-400 text-xs sm:text-sm font-black text-emerald-100 flex items-center gap-2.5';
+          } else if (clickedBtn && b === clickedBtn && chosenText !== correct) {
+            b.className = 'quiz-opt-btn w-full text-right px-3.5 py-2.5 rounded-xl bg-rose-500/25 border-2 border-rose-500 text-xs sm:text-sm font-black text-rose-100 flex items-center gap-2.5 animate-shake';
+          }
+        });
+
+        if (chosenText === correct) {
+          onlineAdvanceCorrect(room, `${room.players[room.activePlayerIndex].name} درست پاسخ داد!`);
+        } else {
+          onlineEliminateCurrentPlayer(room, `گزینه اشتباه «${chosenText}» را انتخاب کرد.`, correct);
+        }
+      }
+
+      async function onlineSubmitWord(rawWord) {
+        const room = state.currentRoomData;
+        if (!room || room.status !== 'playing' || state.onlineSubmitting) return;
+        const ch = room.challenge || {};
+        const norm = normalizePersian(rawWord);
+        const reqCat = ch.requiredCategory || 'food';
+        const reqCatLabel = WORD_CATEGORIES[reqCat].label;
+        const usedSet = new Set(ch.usedWords || []);
+
+        let errReason = '';
+        if (norm.length < 2) errReason = 'کلمه باید حداقل ۲ حرف فارسی باشد';
+        else if (norm[0] !== ch.requiredLetter) errReason = `کلمه باید با حرف «${ch.requiredLetter}» شروع شود!`;
+        else if (usedSet.has(norm)) errReason = `کلمه «${rawWord.trim()}» قبلاً استفاده شده است!`;
+        else if (!WORD_INDEX[reqCat].has(norm)) {
+          if (GLOBAL_WORD_MAP.has(norm)) {
+            const otherCatId = Array.from(GLOBAL_WORD_MAP.get(norm))[0];
+            errReason = `این کلمه متعلق به دسته «${WORD_CATEGORIES[otherCatId].label}» است، نه «${reqCatLabel}»!`;
+          } else {
+            errReason = `کلمه معنادار در دسته «${reqCatLabel}» یافت نشد!`;
+          }
+        }
+
+        if (errReason) {
+          sfx.error(); haptic('error');
+          const newLives = (ch.wordTurnLives || 3) - 1;
+          const newEndsAt = (room.roundEndsAt || Date.now()) - 2000;
+          document.getElementById('word-input').value = '';
+
+          if (newEndsAt <= Date.now()) {
+            onlineHandleTimeout(room);
+            return;
+          }
+          if (newLives <= 0) {
+            const samples = getAvailableWords(reqCat, ch.requiredLetter, usedSet);
+            const sampleDisp = samples.length ? samples[0].disp : `کلمه‌ای با «${ch.requiredLetter}»`;
+            onlineEliminateCurrentPlayer(room, `۳ خطای پیاپی در بمب کلمات (${errReason})`, `مثلاً: ${sampleDisp}`);
+            return;
+          }
+
+          try {
+            const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', room.roomId);
+            await updateDoc(roomRef, {
+              roundEndsAt: newEndsAt,
+              challenge: Object.assign({}, ch, {
+                wordTurnLives: newLives,
+                wordAlertText: `${errReason} (-۲ ثانیه جریمه • ${toFa(newLives)} جان باقی‌مانده)`,
+                wordAlertIsHint: false
+              }),
+              updatedAt: Date.now()
+            });
+          } catch (e) {}
+          return;
+        }
+
+        const dispWord = WORD_INDEX[reqCat].get(norm);
+        usedSet.add(norm);
+        const nextChain = (ch.wordChain || []).concat([{ word: dispWord, catId: reqCat }]).slice(-8);
+        const nextStep = computeNextWordLetterAndCat(norm[norm.length - 1], reqCat, usedSet);
+        const nextChallenge = {
+          wordChain: nextChain,
+          usedWords: Array.from(usedSet),
+          requiredLetter: nextStep.letter,
+          requiredCategory: nextStep.catId,
+          wordTurnLives: 3,
+          wordAlertText: '',
+          wordAlertIsHint: false
+        };
+        onlineAdvanceCorrect(room, `«${dispWord}» قبول شد!`, nextChallenge);
+      }
+
+      async function onlineWordHint() {
+        const room = state.currentRoomData;
+        if (!state.fbUser || !fbDb || !room || room.status !== 'playing' || state.onlineSubmitting) return;
+        const playersCopy = room.players.map(function (p) { return Object.assign({}, p); });
+        const player = playersCopy[room.activePlayerIndex];
+        if (!player || player.uid !== state.fbUid || !player.hasWordHint) return;
+
+        const ch = room.challenge || {};
+        const usedSet = new Set(ch.usedWords || []);
+        const cands = getAvailableWords(ch.requiredCategory, ch.requiredLetter, usedSet);
+        if (!cands.length) return;
+
+        player.hasWordHint = false;
+        sfx.click(); haptic('impact');
+        const hintWord = cands[Math.floor(Math.random() * cands.length)].disp;
+
+        try {
+          const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', room.roomId);
+          await updateDoc(roomRef, {
+            players: playersCopy,
+            challenge: Object.assign({}, ch, {
+              wordAlertText: `💡 راهنما: یک کلمه مجاز با «${hintWord.slice(0, 2)}...» شروع می‌شود (${toFa(hintWord.length)} حرف)`,
+              wordAlertIsHint: true
+            }),
+            updatedAt: Date.now()
+          });
+        } catch (e) {}
+      }
+
+      function onlineSubmitMath(valStr) {
+        const room = state.currentRoomData;
+        if (!room || room.status !== 'playing' || state.onlineSubmitting) return;
+        const ch = room.challenge || {};
+        const parsed = parseInt(valStr, 10);
+        if (isNaN(parsed) || parsed !== ch.mathAnswer) {
+          onlineEliminateCurrentPlayer(room, `پاسخ اشتباه «${valStr || 'خالی'}» را وارد کرد.`, toFa(ch.mathAnswer));
+        } else {
+          onlineAdvanceCorrect(room, `درست بود (${toFa(ch.mathAnswer)})!`);
+        }
+      }
+
+      function onlineSubmitStroop(chosenColor) {
+        const room = state.currentRoomData;
+        if (!room || room.status !== 'playing' || state.onlineSubmitting) return;
+        const ch = room.challenge || {};
+        if (chosenColor.id === ch.stroopExpectedId) {
+          onlineAdvanceCorrect(room, 'واکنش عالی! بمب رفت بعدی');
+        } else {
+          onlineEliminateCurrentPlayer(room, `رنگ اشتباه «${chosenColor.name}» را انتخاب کرد.`, ch.stroopExpectedName);
+        }
+      }
+
+      async function onlinePassBomb() {
+        const room = state.currentRoomData;
+        if (!state.fbUser || !fbDb || !room || room.status !== 'playing' || state.onlineSubmitting) return;
+        const playersCopy = room.players.map(function (p) { return Object.assign({}, p); });
+        const player = playersCopy[room.activePlayerIndex];
+        if (!player || player.uid !== state.fbUid || !player.hasPassBomb) return;
+
+        state.onlineSubmitting = true;
+        player.hasPassBomb = false;
+        sfx.click(); haptic('impact');
+
+        const nextIdx = getNextAliveIndexFrom(playersCopy, room.activePlayerIndex);
+        const nextPlayer = playersCopy[nextIdx];
+        const nextTurns = (room.turnsInRound || 1) + 1;
+        const nextChallenge = room.gameType === 'words'
+          ? Object.assign({}, room.challenge, { wordTurnLives: 3, wordAlertText: '' })
+          : buildChallengeForGame(room.gameType, room.currentRound, nextTurns, room.challenge);
+        const now = Date.now();
+
+        try {
+          const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', room.roomId);
+          await updateDoc(roomRef, {
+            players: playersCopy,
+            activePlayerIndex: nextIdx,
+            turnsInRound: nextTurns,
+            turnStartedAt: now,
+            turnId: `r${room.currentRound}_t${nextTurns}_${now}`,
+            toastId: 'pass_' + now,
+            toastMsg: `⚡ ${player.name} بمب را به ${nextPlayer.name} پاس داد!`,
+            challenge: nextChallenge,
+            updatedAt: now
+          });
+        } catch (e) {
+          state.onlineSubmitting = false;
+        }
+      }
+
+      function onlineHandleTimeout(room) {
+        const ch = room.challenge || {};
+        let correctInfo = '—';
+        if (room.gameType === 'quiz') correctInfo = ch.correctText || '—';
+        else if (room.gameType === 'math') correctInfo = toFa(ch.mathAnswer);
+        else if (room.gameType === 'stroop') correctInfo = ch.stroopExpectedName || '—';
+        else if (room.gameType === 'words') {
+          const cands = getAvailableWords(ch.requiredCategory || 'food', ch.requiredLetter || 'س', new Set(ch.usedWords || []));
+          correctInfo = cands.length ? `مثلاً: ${cands[0].disp}` : `کلمه‌ای با «${ch.requiredLetter}»`;
+        }
+        onlineEliminateCurrentPlayer(room, '💣 بمب ۳۰ ثانیه‌ای راند روی دست او منفجر شد!', correctInfo);
+      }
+
+      function scheduleOnlineBotTurn(room, bot) {
+        const expectedTurnId = room.turnId;
+        const delay = 1400 + Math.floor(Math.random() * 1400);
+        state.botTimeoutId = setTimeout(function () {
+          const liveRoom = state.currentRoomData;
+          if (!liveRoom || liveRoom.status !== 'playing' || liveRoom.turnId !== expectedTurnId || state.onlineSubmitting) return;
+
+          const willSucceed = Math.random() < 0.78;
+          const ch = liveRoom.challenge || {};
+
+          if (liveRoom.gameType === 'quiz') {
+            if (willSucceed) onlineSubmitQuiz(ch.correctText, null);
+            else {
+              const wrongs = (ch.options || []).filter(function (o) { return o !== ch.correctText; });
+              onlineSubmitQuiz(wrongs[0] || ch.correctText, null);
+            }
+          } else if (liveRoom.gameType === 'words') {
+            const cands = getAvailableWords(ch.requiredCategory, ch.requiredLetter, new Set(ch.usedWords || []));
+            if (willSucceed && cands.length > 0) {
+              onlineSubmitWord(cands[Math.floor(Math.random() * cands.length)].disp);
+            } else {
+              const sampleDisp = cands.length ? cands[0].disp : `کلمه‌ای با «${ch.requiredLetter}»`;
+              onlineEliminateCurrentPlayer(liveRoom, `نتوانست کلمه معتبری در دسته «${WORD_CATEGORIES[ch.requiredCategory].label}» پیدا کند.`, `مثلاً: ${sampleDisp}`);
+            }
+          } else if (liveRoom.gameType === 'math') {
+            if (willSucceed) onlineSubmitMath(String(ch.mathAnswer));
+            else onlineSubmitMath(String(ch.mathAnswer + 2));
+          } else if (liveRoom.gameType === 'stroop') {
+            if (willSucceed) {
+              const cObj = STROOP_COLORS.find(function (c) { return c.id === ch.stroopExpectedId; });
+              onlineSubmitStroop(cObj || STROOP_COLORS[0]);
+            } else {
+              const wrongs = STROOP_COLORS.filter(function (c) { return c.id !== ch.stroopExpectedId; });
+              onlineSubmitStroop(wrongs[0]);
+            }
+          }
+        }, delay);
+      }
+
+      function renderOnlineRoundEndModal(room) {
+        const elim = room.lastEliminated || { avatar: '💥', name: 'بازیکن', reason: 'حذف شد', correctAnswer: '—' };
+        const survivors = (room.players || []).filter(function (p) { return !p.eliminated; });
+        const isHost = room.hostUid === state.fbUid;
+
+        document.getElementById('elim-avatar').textContent = elim.avatar;
+        document.getElementById('round-end-tag').textContent = `پایان راند ${toFa(room.currentRound)}`;
+        document.getElementById('elim-title').textContent = `${elim.name} حذف شد!`;
+        document.getElementById('elim-reason').textContent = elim.reason;
+        document.getElementById('elim-correct-answer').textContent = elim.correctAnswer;
+        document.getElementById('next-round-preview').textContent = survivors.length === 2 ? '🔥 راند فینال' : `راند ${toFa(room.currentRound + 1)}`;
+
+        const survEl = document.getElementById('survivors-list-modal');
+        survEl.innerHTML = '';
+        survivors.forEach(function (s) {
+          const pill = document.createElement('span');
+          pill.className = 'px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1';
+          pill.innerHTML = `<span>${s.avatar}</span><span>${escapeHtml(s.name)}</span>`;
+          survEl.appendChild(pill);
+        });
+
+        document.getElementById('next-round-btn').classList.toggle('hidden', !isHost);
+        document.getElementById('waiting-host-next-msg').classList.toggle('hidden', isHost);
+        document.getElementById('round-end-modal').classList.remove('hidden');
+      }
+
+      async function onlineProceedNextRound() {
+        const room = state.currentRoomData;
+        if (!state.fbUser || !fbDb || !room || room.hostUid !== state.fbUid) return;
+        sfx.click(); haptic('impact');
+
+        const nextRoundNum = room.currentRound + 1;
+        const nextIdx = getNextAliveIndexFrom(room.players, room.activePlayerIndex);
+        const nextChallenge = buildChallengeForGame(room.gameType, nextRoundNum, 1, room.challenge);
+        const now = Date.now();
+
+        try {
+          const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', room.roomId);
+          await updateDoc(roomRef, {
+            status: 'playing',
+            currentRound: nextRoundNum,
+            activePlayerIndex: nextIdx,
+            turnsInRound: 1,
+            roundEndsAt: now + ROUND_DURATION * 1000,
+            turnStartedAt: now,
+            turnId: `r${nextRoundNum}_t1_${now}`,
+            challenge: nextChallenge,
+            updatedAt: now
+          });
+        } catch (err) {
+          console.error('Next round error:', err);
+        }
+      }
+
+      function renderOnlineVictory(room) {
+        const champion = (room.players || []).find(function (p) { return p.uid === room.championUid; }) || room.players[0];
+        state.selectedGame = room.gameType;
+        state.totalRounds = room.totalRounds;
+        state.players = room.players;
+
+        const elimPlayers = (room.eliminationOrder || []).map(function (uid) {
+          return room.players.find(function (p) { return p.uid === uid; });
+        }).filter(Boolean);
+        state.eliminationOrder = elimPlayers;
+
+        // ثبت امتیاز فقط یک‌بار برای هر بازیکن انسانی در این مسابقه
+        let myBreakdown = null;
+        if (state.recordedMatchId !== room.matchId) {
+          state.recordedMatchId = room.matchId;
+          const mePlayer = room.players.find(function (p) { return p.uid === state.fbUid; });
+          if (mePlayer && !mePlayer.isBot) {
+            myBreakdown = saveSinglePlayerScore(mePlayer, champion.uid === mePlayer.uid, room.gameType);
+          }
+        }
+
+        renderVictoryUI(champion, myBreakdown);
+      }
+
+      // ==================== ۹. موتور آفلاین (تک‌گوشی / با ربات) ====================
       function startTournament() {
         sfx.click(); haptic('impact');
         clearAllTimers();
         hideToast();
+        state.playMode = 'local';
+        document.getElementById('online-turn-banner').classList.add('hidden');
+        document.getElementById('next-round-btn').classList.remove('hidden');
+        document.getElementById('waiting-host-next-msg').classList.add('hidden');
 
         state.players = state.lobbyPlayers.map(function (p, idx) {
           return {
             id: idx,
+            uid: 'local_' + idx,
             name: (p.name && p.name.trim()) ? p.name.trim() : `بازیکن ${toFa(idx + 1)}`,
             avatar: p.avatar,
             isBot: p.isBot,
@@ -1466,6 +2983,7 @@
         state.usedWords.clear();
 
         document.getElementById('lobby-screen').classList.add('hidden');
+        document.getElementById('online-room-screen').classList.add('hidden');
         document.getElementById('victory-screen').classList.add('hidden');
         document.getElementById('round-end-modal').classList.add('hidden');
         document.getElementById('game-screen').classList.remove('hidden');
@@ -1482,7 +3000,7 @@
         clearAllTimers();
         state.isLocked = false;
         state.turnsInRound = 0;
-        state.roundTimeLeft = ROUND_DURATION; // ۳۰ ثانیه مشترک برای کل راند
+        state.roundTimeLeft = ROUND_DURATION;
 
         if (state.selectedGame === 'words') {
           initWordsRound();
@@ -1633,13 +3151,8 @@
           const speedAdd = elapsedSec <= 3.5 ? 10 : 0;
           const comboAdd = Math.round(15 * (mult - 1));
           player.speedComboBonus += speedAdd + comboAdd;
-          if (mult > 1) {
-            sfx.combo();
-            bonusText = ` (🔥 ×${toFa(mult)})`;
-          } else {
-            sfx.success();
-            bonusText = ' (⚡ سریع!)';
-          }
+          if (mult > 1) { sfx.combo(); bonusText = ` (🔥 ×${toFa(mult)})`; }
+          else { sfx.success(); bonusText = ' (⚡ سریع!)'; }
         } else {
           sfx.success();
         }
@@ -1661,8 +3174,7 @@
         state.isLocked = true;
         player.hasPassBomb = false;
 
-        sfx.click();
-        haptic('impact');
+        sfx.click(); haptic('impact');
 
         const nextIdx = getNextAliveIndex(state.activePlayerIndex);
         const nextPlayer = state.players[nextIdx];
@@ -1680,8 +3192,7 @@
         state.isLocked = true;
         clearAllTimers();
 
-        sfx.boom();
-        haptic('error');
+        sfx.boom(); haptic('error');
 
         const player = state.players[state.activePlayerIndex];
         state.transitionTimeoutId = setTimeout(function () {
@@ -1694,8 +3205,7 @@
         state.isLocked = true;
         clearAllTimers();
 
-        sfx.boom();
-        haptic('error');
+        sfx.boom(); haptic('error');
 
         const player = state.players[state.activePlayerIndex];
         let correctInfo = '';
@@ -1741,6 +3251,8 @@
           survEl.appendChild(pill);
         });
 
+        document.getElementById('next-round-btn').classList.remove('hidden');
+        document.getElementById('waiting-host-next-msg').classList.add('hidden');
         document.getElementById('round-end-modal').classList.remove('hidden');
       }
 
@@ -1752,37 +3264,24 @@
         startRound();
       }
 
-      // ==================== ۱۰. منطق بازی ۱: کوییز بقا (۵ گزینه‌ای) ====================
+      // ==================== ۱۰. منطق بازی ۱: کوییز بقا (آفلاین) ====================
       function setupQuizTurn(player) {
-        if (state.usedQuizIndices.size >= QUIZ_BANK.length) {
-          state.usedQuizIndices.clear();
-        }
-        let qIdx = 0;
-        let tries = 0;
-        do {
-          qIdx = Math.floor(Math.random() * QUIZ_BANK.length);
-          tries++;
-        } while (state.usedQuizIndices.has(qIdx) && tries < 500);
-        state.usedQuizIndices.add(qIdx);
-
-        const raw = QUIZ_BANK[qIdx];
-        const correctText = raw[1][raw[2]];
-        const shuffledOptions = shuffle(raw[1]);
-
+        const ch = buildQuizChallenge(Array.from(state.usedQuizIndices));
+        state.usedQuizIndices = new Set(ch.usedQuizIndices);
         state.currentQuiz = {
-          text: raw[0],
-          category: raw[3],
-          correctText: correctText,
-          shuffledOptions: shuffledOptions
+          text: ch.questionText,
+          category: ch.category,
+          correctText: ch.correctText,
+          shuffledOptions: ch.options
         };
 
-        document.getElementById('quiz-category-badge').textContent = raw[3];
-        document.getElementById('quiz-question-text').textContent = raw[0];
+        document.getElementById('quiz-category-badge').textContent = ch.category;
+        document.getElementById('quiz-question-text').textContent = ch.questionText;
 
         const grid = document.getElementById('quiz-options-grid');
         grid.innerHTML = '';
         const labels = ['۱', '۲', '۳', '۴', '۵'];
-        shuffledOptions.forEach(function (optText, idx) {
+        ch.options.forEach(function (optText, idx) {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.disabled = player.isBot;
@@ -1807,77 +3306,23 @@
           }
         });
 
-        if (chosenText === correct) {
-          handleCorrectAnswer('پاسخ درست بود!');
-        } else {
-          handleWrongAnswer(`گزینه اشتباه «${chosenText}» را انتخاب کرد.`, correct);
-        }
+        if (chosenText === correct) handleCorrectAnswer('پاسخ درست بود!');
+        else handleWrongAnswer(`گزینه اشتباه «${chosenText}» را انتخاب کرد.`, correct);
       }
 
       // ==================== ۱۱. منطق بازی ۲: بمب کلمات دسته‌بندی‌شده ====================
       function initWordsRound() {
-        const startCat = WORD_CAT_IDS[Math.floor(Math.random() * WORD_CAT_IDS.length)];
-        const allInCat = Array.from(WORD_INDEX[startCat].entries());
-        const unused = allInCat.filter(function (pair) { return !state.usedWords.has(pair[0]); });
-        const pool = unused.length ? unused : allInCat;
-        const picked = pool[Math.floor(Math.random() * pool.length)];
-
-        state.usedWords.add(picked[0]);
-        state.wordChain = [{ word: picked[1], catId: startCat }];
-        pickNextWordLetterAndCategory(picked[0][picked[0].length - 1], startCat);
+        const ch = buildInitialWordsChallenge(Array.from(state.usedWords));
+        state.usedWords = new Set(ch.usedWords);
+        state.wordChain = ch.wordChain;
+        state.requiredLetter = ch.requiredLetter;
+        state.requiredCategory = ch.requiredCategory;
       }
 
-      function pickNextWordLetterAndCategory(lastLetter, prevCatId) {
-        const validCats = WORD_CAT_IDS.filter(function (catId) {
-          return getAvailableWords(catId, lastLetter, state.usedWords).length > 0;
-        });
-        if (validCats.length > 0) {
-          const diffCats = validCats.filter(function (c) { return c !== prevCatId; });
-          const pool = diffCats.length > 0 ? diffCats : validCats;
-          state.requiredLetter = lastLetter;
-          state.requiredCategory = pool[Math.floor(Math.random() * pool.length)];
-          return false;
-        }
-
-        const commonLetters = ['ا', 'ب', 'پ', 'ت', 'خ', 'د', 'ر', 'ز', 'س', 'ش', 'ف', 'ق', 'ک', 'گ', 'ل', 'م', 'ن', 'و', 'ه', 'ی'];
-        const shuffledLetters = shuffle(commonLetters);
-        for (let i = 0; i < shuffledLetters.length; i++) {
-          const letter = shuffledLetters[i];
-          const cats = WORD_CAT_IDS.filter(function (catId) {
-            return getAvailableWords(catId, letter, state.usedWords).length > 0;
-          });
-          if (cats.length > 0) {
-            state.requiredLetter = letter;
-            state.requiredCategory = cats[Math.floor(Math.random() * cats.length)];
-            showToast(`🎲 چرخش هوشمند حرف به «${letter}» برای جلوگیری از بن‌بست!`, 1800);
-            return true;
-          }
-        }
-        state.usedWords.clear();
-        state.requiredLetter = 'س';
-        state.requiredCategory = 'food';
-        return true;
-      }
-
-      function updateWordLivesUI() {
-        const lives = Math.max(0, state.wordTurnLives);
-        const hearts = '❤️'.repeat(lives) + '🖤'.repeat(Math.max(0, 3 - lives));
-        document.getElementById('word-lives-badge').textContent = `${hearts} ${toFa(lives)}/۳`;
-      }
-
-      function showWordInlineAlert(msg, isHint) {
-        const el = document.getElementById('word-inline-alert');
-        el.textContent = msg;
-        el.className = isHint
-          ? 'text-[11px] font-bold px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 animate-pop'
-          : 'text-[11px] font-bold px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 animate-shake';
-        el.classList.remove('hidden');
-      }
-
-      function setupWordsTurn(player) {
+      function renderWordChainUI(chainArr, reqLetter, reqCat) {
         const chainEl = document.getElementById('word-chain-list');
         chainEl.innerHTML = '';
-        const lastItems = state.wordChain.slice(-3);
+        const lastItems = chainArr.slice(-3);
         lastItems.forEach(function (item, idx) {
           const isLast = idx === lastItems.length - 1;
           const w = item.word;
@@ -1898,9 +3343,27 @@
             chainEl.appendChild(arrow);
           }
         });
+        document.getElementById('word-required-letter').textContent = reqLetter;
+        document.getElementById('word-required-category').textContent = WORD_CATEGORIES[reqCat].label;
+      }
 
-        document.getElementById('word-required-letter').textContent = state.requiredLetter;
-        document.getElementById('word-required-category').textContent = WORD_CATEGORIES[state.requiredCategory].label;
+      function updateWordLivesUI() {
+        const lives = Math.max(0, state.wordTurnLives);
+        const hearts = '❤️'.repeat(lives) + '🖤'.repeat(Math.max(0, 3 - lives));
+        document.getElementById('word-lives-badge').textContent = `${hearts} ${toFa(lives)}/۳`;
+      }
+
+      function showWordInlineAlert(msg, isHint) {
+        const el = document.getElementById('word-inline-alert');
+        el.textContent = msg;
+        el.className = isHint
+          ? 'text-[11px] font-bold px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 animate-pop'
+          : 'text-[11px] font-bold px-3 py-1.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-200 animate-shake';
+        el.classList.remove('hidden');
+      }
+
+      function setupWordsTurn(player) {
+        renderWordChainUI(state.wordChain, state.requiredLetter, state.requiredCategory);
         document.getElementById('word-inline-alert').classList.add('hidden');
         updateWordLivesUI();
 
@@ -1917,8 +3380,7 @@
       }
 
       function applyWordPenalty(reasonMsg) {
-        sfx.error();
-        haptic('error');
+        sfx.error(); haptic('error');
         state.wordTurnLives -= 1;
         state.roundTimeLeft = Math.max(0, state.roundTimeLeft - 2);
         updateBombTimerUI();
@@ -1927,10 +3389,7 @@
         const input = document.getElementById('word-input');
         input.value = '';
 
-        if (state.roundTimeLeft <= 0) {
-          handleRoundTimeout();
-          return;
-        }
+        if (state.roundTimeLeft <= 0) { handleRoundTimeout(); return; }
 
         if (state.wordTurnLives <= 0) {
           const samples = getAvailableWords(state.requiredCategory, state.requiredLetter, state.usedWords);
@@ -1949,18 +3408,9 @@
         const reqCat = state.requiredCategory;
         const reqCatLabel = WORD_CATEGORIES[reqCat].label;
 
-        if (norm.length < 2) {
-          applyWordPenalty('کلمه باید حداقل ۲ حرف فارسی باشد');
-          return;
-        }
-        if (norm[0] !== state.requiredLetter) {
-          applyWordPenalty(`کلمه باید با حرف «${state.requiredLetter}» شروع شود!`);
-          return;
-        }
-        if (state.usedWords.has(norm)) {
-          applyWordPenalty(`کلمه «${rawWord.trim()}» قبلاً استفاده شده است!`);
-          return;
-        }
+        if (norm.length < 2) { applyWordPenalty('کلمه باید حداقل ۲ حرف فارسی باشد'); return; }
+        if (norm[0] !== state.requiredLetter) { applyWordPenalty(`کلمه باید با حرف «${state.requiredLetter}» شروع شود!`); return; }
+        if (state.usedWords.has(norm)) { applyWordPenalty(`کلمه «${rawWord.trim()}» قبلاً استفاده شده است!`); return; }
 
         if (!WORD_INDEX[reqCat].has(norm)) {
           if (GLOBAL_WORD_MAP.has(norm)) {
@@ -1975,61 +3425,21 @@
         const dispWord = WORD_INDEX[reqCat].get(norm);
         state.usedWords.add(norm);
         state.wordChain.push({ word: dispWord, catId: reqCat });
-        pickNextWordLetterAndCategory(norm[norm.length - 1], reqCat);
+        const nextStep = computeNextWordLetterAndCat(norm[norm.length - 1], reqCat, state.usedWords);
+        state.requiredLetter = nextStep.letter;
+        state.requiredCategory = nextStep.catId;
+        if (nextStep.rotated) showToast(`🎲 چرخش هوشمند حرف به «${nextStep.letter}»!`, 1600);
         handleCorrectAnswer(`«${dispWord}» قبول شد!`);
       }
 
-      // ==================== ۱۲. منطق بازی ۳: ریاضی انفجاری ====================
+      // ==================== ۱۲. منطق بازی ۳: ریاضی انفجاری (آفلاین) ====================
       function setupMathTurn(player) {
-        const difficulty = Math.min(3, 1 + Math.floor((state.currentRound + state.turnsInRound / 3) / 2));
-        document.getElementById('math-level-badge').textContent = `سطح ${toFa(difficulty)}`;
-
-        let expr = '';
-        let ans = 0;
-
-        if (difficulty === 1) {
-          const a = 5 + Math.floor(Math.random() * 20);
-          const b = 3 + Math.floor(Math.random() * 18);
-          if (Math.random() < 0.5) { expr = `${a} + ${b}`; ans = a + b; }
-          else { const big = Math.max(a, b), small = Math.min(a, b); expr = `${big} - ${small}`; ans = big - small; }
-        } else if (difficulty === 2) {
-          const op = Math.random();
-          if (op < 0.45) {
-            const a = 3 + Math.floor(Math.random() * 9);
-            const b = 3 + Math.floor(Math.random() * 9);
-            expr = `${a} × ${b}`; ans = a * b;
-          } else if (op < 0.75) {
-            const b = 2 + Math.floor(Math.random() * 8);
-            const q = 3 + Math.floor(Math.random() * 11);
-            expr = `${b * q} ÷ ${b}`; ans = q;
-          } else {
-            const a = 15 + Math.floor(Math.random() * 45);
-            const b = 10 + Math.floor(Math.random() * 35);
-            expr = `${a} + ${b}`; ans = a + b;
-          }
-        } else {
-          const op = Math.random();
-          if (op < 0.45) {
-            const a = 2 + Math.floor(Math.random() * 8);
-            const b = 2 + Math.floor(Math.random() * 8);
-            const c = 2 + Math.floor(Math.random() * 6);
-            expr = `(${a} + ${b}) × ${c}`; ans = (a + b) * c;
-          } else if (op < 0.75) {
-            const a = 6 + Math.floor(Math.random() * 9);
-            const b = 4 + Math.floor(Math.random() * 9);
-            expr = `${a} × ${b}`; ans = a * b;
-          } else {
-            const b = 3 + Math.floor(Math.random() * 9);
-            const q = 6 + Math.floor(Math.random() * 14);
-            expr = `${b * q} ÷ ${b}`; ans = q;
-          }
-        }
-
-        state.mathAnswer = ans;
+        const ch = buildMathChallenge(state.currentRound, state.turnsInRound);
+        state.mathAnswer = ch.mathAnswer;
         state.mathInput = '';
-        document.getElementById('math-expression').textContent = `${expr} = ?`;
+        document.getElementById('math-level-badge').textContent = `سطح ${toFa(ch.mathLevel)}`;
+        document.getElementById('math-expression').textContent = `${ch.mathExpr} = ?`;
         renderMathDisplay();
-
         document.querySelectorAll('.numpad-btn').forEach(function (btn) { btn.disabled = player.isBot; });
       }
 
@@ -2052,19 +3462,14 @@
         }
       }
 
-      // ==================== ۱۳. منطق بازی ۴: تله رنگ‌ها (استروپ) ====================
+      // ==================== ۱۳. منطق بازی ۴: تله رنگ‌ها (آفلاین) ====================
       function setupStroopTurn(player) {
-        const mode = Math.random() < 0.5 ? 'ink' : 'meaning';
-        const wordColor = STROOP_COLORS[Math.floor(Math.random() * STROOP_COLORS.length)];
-        const otherColors = STROOP_COLORS.filter(function (c) { return c.id !== wordColor.id; });
-        const inkColor = otherColors[Math.floor(Math.random() * otherColors.length)];
-
-        const expected = mode === 'ink' ? inkColor : wordColor;
-        state.stroopExpectedId = expected.id;
-        state.stroopExpectedName = expected.name;
+        const ch = buildStroopChallenge();
+        state.stroopExpectedId = ch.stroopExpectedId;
+        state.stroopExpectedName = ch.stroopExpectedName;
 
         const instrEl = document.getElementById('stroop-instruction');
-        if (mode === 'ink') {
+        if (ch.stroopMode === 'ink') {
           instrEl.textContent = '🎨 رنگ نوشته کدام است؟';
           instrEl.className = 'inline-block px-3.5 py-1.5 rounded-full text-xs font-black bg-cyan-500/20 text-cyan-200 border border-cyan-400/40';
         } else {
@@ -2073,12 +3478,13 @@
         }
 
         const wordEl = document.getElementById('stroop-word');
-        wordEl.textContent = wordColor.name;
-        wordEl.style.color = inkColor.hex;
+        wordEl.textContent = ch.stroopWordName;
+        wordEl.style.color = ch.stroopInkHex;
 
         const btnsEl = document.getElementById('stroop-buttons');
         btnsEl.innerHTML = '';
-        shuffle(STROOP_COLORS).forEach(function (c) {
+        ch.stroopButtonIds.forEach(function (cid) {
+          const c = STROOP_COLORS.find(function (x) { return x.id === cid; });
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.disabled = player.isBot;
@@ -2091,16 +3497,13 @@
 
       function submitStroopAnswer(chosenColor) {
         if (state.isLocked) return;
-        if (chosenColor.id === state.stroopExpectedId) {
-          handleCorrectAnswer('واکنش عالی! نوبت نفر بعدی');
-        } else {
-          handleWrongAnswer(`رنگ اشتباه «${chosenColor.name}» را انتخاب کرد.`, state.stroopExpectedName);
-        }
+        if (chosenColor.id === state.stroopExpectedId) handleCorrectAnswer('واکنش عالی! نوبت نفر بعدی');
+        else handleWrongAnswer(`رنگ اشتباه «${chosenColor.name}» را انتخاب کرد.`, state.stroopExpectedName);
       }
 
-      // ==================== ۱۴. هوش مصنوعی ربات‌ها (متناسب با راند ۳۰ ثانیه‌ای) ====================
+      // ==================== ۱۴. هوش مصنوعی ربات‌ها (آفلاین) ====================
       function scheduleBotTurn(bot) {
-        const delay = 1200 + Math.floor(Math.random() * 1600); // 1.2s تا 2.8s
+        const delay = 1200 + Math.floor(Math.random() * 1600);
         state.botTimeoutId = setTimeout(function () {
           if (state.isLocked || state.players[state.activePlayerIndex].id !== bot.id) return;
 
@@ -2119,12 +3522,10 @@
           }
 
           const willSucceed = Math.random() < 0.78;
-
           if (state.selectedGame === 'quiz' && state.currentQuiz) {
             const correct = state.currentQuiz.correctText;
-            if (willSucceed) {
-              submitQuizAnswer(correct, null);
-            } else {
+            if (willSucceed) submitQuizAnswer(correct, null);
+            else {
               const wrongs = state.currentQuiz.shuffledOptions.filter(function (o) { return o !== correct; });
               submitQuizAnswer(wrongs[Math.floor(Math.random() * wrongs.length)], null);
             }
@@ -2161,65 +3562,59 @@
         }, delay);
       }
 
-      // ==================== ۱۵. امتیازات، قهرمانی و کانفتی ====================
-      function recordMatchScores(champion) {
-        const gameKey = state.selectedGame;
-        let championBreakdown = null;
+      // ==================== ۱۵. امتیازات ابری، قهرمانی و کانفتی ====================
+      function saveSinglePlayerScore(p, isChamp, gameKey) {
+        const champPts = isChamp ? 120 : 0;
+        const finalWinPts = isChamp ? 50 : 0;
+        const survivePts = (p.roundsSurvived || 0) * 25;
+        const correctPts = (p.correctCount || 0) * 15;
+        const bonusPts = p.speedComboBonus || 0;
+        const totalEarned = champPts + finalWinPts + survivePts + correctPts + bonusPts;
 
-        state.players.forEach(function (p) {
-          if (p.isBot) return;
-          const isChamp = p.id === champion.id;
-          const champPts = isChamp ? 120 : 0;
-          const finalWinPts = isChamp ? 50 : 0;
-          const survivePts = p.roundsSurvived * 25;
-          const correctPts = p.correctCount * 15;
-          const bonusPts = p.speedComboBonus;
-          const totalEarned = champPts + finalWinPts + survivePts + correctPts + bonusPts;
+        const key = (p.uid && p.uid.indexOf('local_') !== 0)
+          ? ('uid_' + p.uid)
+          : (state.fbUid && p.id === 0 ? ('uid_' + state.fbUid) : ('u_' + normalizePersian(p.name).toLowerCase()));
 
-          const key = 'u_' + normalizePersian(p.name).toLowerCase();
-          if (!state.lbData[key]) {
-            state.lbData[key] = {
-              key: key,
-              name: p.name,
-              avatar: p.avatar,
-              total: 0,
-              wins: 0,
-              bestStreak: 0,
-              games: { quiz: 0, words: 0, math: 0, stroop: 0 }
-            };
-          }
-          const rec = state.lbData[key];
-          rec.name = p.name;
-          rec.avatar = p.avatar;
-          rec.total += totalEarned;
-          if (isChamp) rec.wins += 1;
-          if (p.bestStreak > (rec.bestStreak || 0)) rec.bestStreak = p.bestStreak;
-          if (!rec.games) rec.games = { quiz: 0, words: 0, math: 0, stroop: 0 };
-          rec.games[gameKey] = (rec.games[gameKey] || 0) + totalEarned;
+        if (!state.lbData[key]) {
+          state.lbData[key] = {
+            key: key,
+            name: p.name,
+            avatar: p.avatar,
+            total: 0,
+            wins: 0,
+            bestStreak: 0,
+            games: { quiz: 0, words: 0, math: 0, stroop: 0 }
+          };
+        }
+        const rec = state.lbData[key];
+        rec.name = p.name;
+        rec.avatar = p.avatar;
+        rec.total += totalEarned;
+        if (isChamp) rec.wins += 1;
+        if ((p.bestStreak || 0) > (rec.bestStreak || 0)) rec.bestStreak = p.bestStreak;
+        if (!rec.games) rec.games = { quiz: 0, words: 0, math: 0, stroop: 0 };
+        rec.games[gameKey] = (rec.games[gameKey] || 0) + totalEarned;
 
-          if (isChamp) {
-            championBreakdown = {
-              champPts: champPts,
-              finalWinPts: finalWinPts,
-              survivePts: survivePts,
-              correctPts: correctPts,
-              bonusPts: bonusPts,
-              totalEarned: totalEarned
-            };
-          }
-        });
-
-        savePersistent(STORAGE_KEY_LB, state.lbData);
+        saveLeaderboardEntryToCloud(rec);
         updateLobbyRankMini();
-        return championBreakdown;
+        return { champPts, finalWinPts, survivePts, correctPts, bonusPts, totalEarned, roundsSurvived: p.roundsSurvived || 0, correctCount: p.correctCount || 0 };
       }
 
       function showVictory(champion) {
         clearAllTimers();
+        let championBreakdown = null;
+        state.players.forEach(function (p) {
+          if (p.isBot) return;
+          const isChamp = p.id === champion.id;
+          const bd = saveSinglePlayerScore(p, isChamp, state.selectedGame);
+          if (isChamp) championBreakdown = bd;
+        });
+        renderVictoryUI(champion, championBreakdown);
+      }
+
+      function renderVictoryUI(champion, breakdown) {
         sfx.victory();
         haptic('success');
-
-        const breakdown = recordMatchScores(champion);
 
         document.getElementById('game-screen').classList.add('hidden');
         document.getElementById('round-end-modal').classList.add('hidden');
@@ -2229,7 +3624,7 @@
         document.getElementById('winner-name').textContent = champion.name;
         document.getElementById('winner-subtitle').textContent = `تنها بازمانده پس از ${toFa(state.totalRounds)} راند بمب ۳۰ ثانیه‌ای!`;
         document.getElementById('stat-rounds').textContent = toFa(state.totalRounds);
-        document.getElementById('stat-correct').textContent = toFa(champion.correctCount);
+        document.getElementById('stat-correct').textContent = toFa(champion.correctCount || 0);
 
         const ptsEl = document.getElementById('stat-earned-pts');
         const bdEl = document.getElementById('victory-score-breakdown');
@@ -2238,11 +3633,11 @@
           bdEl.classList.remove('hidden');
           bdEl.innerHTML = `
             <div class="flex justify-between"><span>👑 قهرمانی + پیروزی فینال:</span><b class="text-amber-300">+${toFa(breakdown.champPts + breakdown.finalWinPts)}</b></div>
-            <div class="flex justify-between"><span>🛡️ زنده ماندن در ${toFa(champion.roundsSurvived)} راند:</span><b class="text-cyan-300">+${toFa(breakdown.survivePts)}</b></div>
-            <div class="flex justify-between"><span>✅ ${toFa(champion.correctCount)} پاسخ درست + کمبو/سرعت:</span><b class="text-emerald-300">+${toFa(breakdown.correctPts + breakdown.bonusPts)}</b></div>
+            <div class="flex justify-between"><span>🛡️ زنده ماندن در ${toFa(breakdown.roundsSurvived)} راند:</span><b class="text-cyan-300">+${toFa(breakdown.survivePts)}</b></div>
+            <div class="flex justify-between"><span>✅ ${toFa(breakdown.correctCount)} پاسخ درست + کمبو/سرعت:</span><b class="text-emerald-300">+${toFa(breakdown.correctPts + breakdown.bonusPts)}</b></div>
           `;
         } else {
-          ptsEl.textContent = 'ربات';
+          ptsEl.textContent = champion.isBot ? 'ربات' : 'ثبت شد';
           bdEl.classList.add('hidden');
         }
 
@@ -2315,7 +3710,7 @@
       // ==================== ۱۶. دعوت دوستان و جدول امتیازات ====================
       function getInviteLink() {
         const me = getPrimaryUserProfile();
-        const bot = (state.config.botUsername || 'SurvivalArenaGameBot').replace(/^@/, '').trim();
+        const bot = (state.config.botUsername || 'SurvivalArenaBot').replace(/^@/, '').trim();
         const app = (state.config.appShortName || 'play').trim();
         const safeUid = encodeURIComponent(me.name.replace(/\s+/g, '_'));
         return `https://t.me/${bot}/${app}?startapp=inv_${safeUid}`;
@@ -2325,14 +3720,14 @@
         const today = new Date().toISOString().slice(0, 10);
         if (state.config.lastInviteRewardDate === today) return false;
         state.config.lastInviteRewardDate = today;
-        savePersistent(STORAGE_KEY_CFG, state.config);
+        saveUserConfigToCloud();
 
         const me = getPrimaryUserProfile();
         if (!state.lbData[me.key]) {
           state.lbData[me.key] = { key: me.key, name: me.name, avatar: me.avatar, total: 0, wins: 0, bestStreak: 0, games: { quiz: 0, words: 0, math: 0, stroop: 0 } };
         }
         state.lbData[me.key].total += 50;
-        savePersistent(STORAGE_KEY_LB, state.lbData);
+        saveLeaderboardEntryToCloud(state.lbData[me.key]);
         updateLobbyRankMini();
         return true;
       }
@@ -2340,7 +3735,7 @@
       function openInviteModal() {
         sfx.click(); haptic('impact');
         document.getElementById('invite-link-preview').value = getInviteLink();
-        document.getElementById('cfg-bot-username').value = state.config.botUsername || 'SurvivalArenaGameBot';
+        document.getElementById('cfg-bot-username').value = state.config.botUsername || 'SurvivalArenaBot';
         document.getElementById('cfg-app-shortname').value = state.config.appShortName || 'play';
         document.getElementById('invite-modal').classList.remove('hidden');
       }
@@ -2399,7 +3794,7 @@
         const listEl = document.getElementById('lb-list');
         listEl.innerHTML = '';
         if (entries.length === 0) {
-          listEl.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">هنوز امتیازی روی این دستگاه ثبت نشده است.</div>';
+          listEl.innerHTML = '<div class="text-center text-xs text-slate-400 py-6">هنوز امتیازی ثبت نشده است.</div>';
         } else {
           const meKey = getPrimaryUserProfile().key;
           entries.forEach(function (e, i) {
@@ -2467,25 +3862,83 @@
           }
         } catch (e) {}
 
+        state.myOnlineName = tgName || 'بازیکن ۱';
+        document.getElementById('online-my-name-input').value = state.myOnlineName;
+        document.getElementById('online-my-avatar-btn').textContent = state.myOnlineAvatar;
+
         state.lobbyPlayers = [
-          { name: tgName || 'بازیکن ۱', avatar: '🦁', isBot: false },
+          { name: state.myOnlineName, avatar: '🦁', isBot: false },
           { name: 'سارا (ربات)', avatar: '🦊', isBot: true },
           { name: 'کیان (ربات)', avatar: '🐼', isBot: true },
           { name: 'النا (ربات)', avatar: '🦅', isBot: true }
         ];
 
-        syncFromTelegramCloud(STORAGE_KEY_LB, function (data) {
-          state.lbData = Object.assign({}, state.lbData, data);
-          updateLobbyRankMini();
-        });
-        syncFromTelegramCloud(STORAGE_KEY_CFG, function (cfg) {
-          state.config = Object.assign({}, state.config, cfg);
-        });
-
         checkReferralDeepLink();
         renderLobbyPlayers();
         updateGameSelectorUI();
+        setPlayMode(state.playMode);
         updateLobbyRankMini();
+        initFirebase();
+
+        // تب‌های حالت آنلاین / آفلاین
+        document.getElementById('mode-tab-online').addEventListener('click', function () { sfx.click(); setPlayMode('online'); });
+        document.getElementById('mode-tab-local').addEventListener('click', function () { sfx.click(); setPlayMode('local'); });
+
+        // پروفایل آنلاین
+        document.getElementById('online-my-avatar-btn').addEventListener('click', function () {
+          sfx.click(); haptic('impact');
+          state.myOnlineAvatar = AVATARS[(AVATARS.indexOf(state.myOnlineAvatar) + 1) % AVATARS.length];
+          this.textContent = state.myOnlineAvatar;
+        });
+        document.getElementById('online-my-name-input').addEventListener('input', function (e) {
+          state.myOnlineName = e.target.value;
+          if (state.lobbyPlayers[0]) state.lobbyPlayers[0].name = e.target.value;
+        });
+
+        // کنترل‌های لابی آنلاین
+        document.getElementById('create-room-btn').addEventListener('click', createOnlineRoom);
+        document.getElementById('join-room-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          joinOnlineRoom(document.getElementById('join-room-code-input').value);
+        });
+
+        // کنترل‌های اتاق انتظار آنلاین
+        document.getElementById('room-leave-btn').addEventListener('click', leaveOnlineRoom);
+        document.getElementById('room-add-bot-btn').addEventListener('click', addBotToOnlineRoom);
+        document.getElementById('room-start-game-btn').addEventListener('click', startOnlineTournament);
+        document.querySelectorAll('.room-game-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () { changeOnlineRoomGame(btn.dataset.roomGame); });
+        });
+
+        document.getElementById('room-copy-code-btn').addEventListener('click', function () {
+          if (!state.currentRoomId) return;
+          sfx.click(); haptic('success');
+          copyTextToClipboard(state.currentRoomId);
+          showToast(`📋 کد اتاق ${state.currentRoomId} کپی شد!`, 1800);
+        });
+
+        document.getElementById('room-copy-link-btn').addEventListener('click', function () {
+          if (!state.currentRoomId) return;
+          sfx.click(); haptic('success');
+          copyTextToClipboard(getRoomInviteLink(state.currentRoomId));
+          showToast('🔗 لینک ورود مستقیم به اتاق کپی شد!', 1800);
+        });
+
+        document.getElementById('room-share-tg-btn').addEventListener('click', function () {
+          if (!state.currentRoomId || !state.currentRoomData) return;
+          sfx.click(); haptic('success');
+          const link = getRoomInviteLink(state.currentRoomId);
+          const meta = GAME_META[state.currentRoomData.gameType] || GAME_META.quiz;
+          const text = `💣 بیاین اتاق آنلاین «آرنا بقا (${meta.title})»! کد اتاق: ${state.currentRoomId}\nروی لینک زیر بزنید تا همزمان با هم بازی کنیم 👇`;
+          const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+          try {
+            if (canUseTgFeature('6.1') && typeof tg.openTelegramLink === 'function') {
+              tg.openTelegramLink(shareUrl);
+              return;
+            }
+          } catch (e) {}
+          window.open(shareUrl, '_blank');
+        });
 
         // انتخاب بازی
         document.querySelectorAll('.game-mode-card').forEach(function (card) {
@@ -2496,7 +3949,7 @@
           });
         });
 
-        // تعداد بازیکنان
+        // تعداد بازیکنان آفلاین
         document.getElementById('dec-players-btn').addEventListener('click', function () {
           if (state.lobbyPlayers.length > 2) {
             sfx.click(); haptic('impact');
@@ -2513,13 +3966,23 @@
           }
         });
 
-        // کنترل‌های اصلی بازی
+        // کنترل‌های اصلی بازی (مسیریابی هوشمند آنلاین / آفلاین)
         document.getElementById('start-game-btn').addEventListener('click', startTournament);
-        document.getElementById('next-round-btn').addEventListener('click', proceedNextRound);
-        document.getElementById('pass-bomb-btn').addEventListener('click', handlePassBomb);
+        document.getElementById('next-round-btn').addEventListener('click', function () {
+          if (state.playMode === 'online') onlineProceedNextRound();
+          else proceedNextRound();
+        });
+        document.getElementById('pass-bomb-btn').addEventListener('click', function () {
+          if (state.playMode === 'online') onlinePassBomb();
+          else handlePassBomb();
+        });
 
         // راهنمای بمب کلمات
         document.getElementById('word-hint-btn').addEventListener('click', function () {
+          if (state.playMode === 'online') {
+            onlineWordHint();
+            return;
+          }
           const player = state.players[state.activePlayerIndex];
           if (state.isLocked || !player || player.isBot || !player.hasWordHint) return;
           const cands = getAvailableWords(state.requiredCategory, state.requiredLetter, state.usedWords);
@@ -2535,22 +3998,40 @@
         // فرم بمب کلمات
         document.getElementById('word-form').addEventListener('submit', function (e) {
           e.preventDefault();
+          const val = document.getElementById('word-input').value;
+          if (state.playMode === 'online') {
+            const room = state.currentRoomData;
+            if (!room || room.status !== 'playing') return;
+            const active = room.players[room.activePlayerIndex];
+            if (!active || active.uid !== state.fbUid) return;
+            onlineSubmitWord(val);
+            return;
+          }
           const player = state.players[state.activePlayerIndex];
           if (!player || player.isBot || state.isLocked) return;
-          submitWordAnswer(document.getElementById('word-input').value);
+          submitWordAnswer(val);
         });
 
         // کیبورد عددی ریاضی
         document.querySelectorAll('.numpad-btn').forEach(function (btn) {
           btn.addEventListener('click', function () {
-            const player = state.players[state.activePlayerIndex];
-            if (!player || player.isBot || state.isLocked) return;
+            if (state.playMode === 'online') {
+              const room = state.currentRoomData;
+              if (!room || room.status !== 'playing' || state.onlineSubmitting) return;
+              const active = room.players[room.activePlayerIndex];
+              if (!active || active.uid !== state.fbUid) return;
+            } else {
+              const player = state.players[state.activePlayerIndex];
+              if (!player || player.isBot || state.isLocked) return;
+            }
             sfx.click(); haptic('impact');
             const k = btn.dataset.key;
             if (k === 'clear') state.mathInput = '';
             else if (k === 'back') state.mathInput = state.mathInput.slice(0, -1);
-            else if (k === 'submit') submitMathAnswer(state.mathInput);
-            else if (state.mathInput.length < 5) state.mathInput += k;
+            else if (k === 'submit') {
+              if (state.playMode === 'online') onlineSubmitMath(state.mathInput);
+              else submitMathAnswer(state.mathInput);
+            } else if (state.mathInput.length < 5) state.mathInput += k;
             renderMathDisplay();
           });
         });
@@ -2558,9 +4039,17 @@
         // کیبورد دسکتاپ برای ریاضی
         window.addEventListener('keydown', function (e) {
           if (document.getElementById('game-screen').classList.contains('hidden')) return;
-          if (state.selectedGame !== 'math' || state.isLocked) return;
-          const player = state.players[state.activePlayerIndex];
-          if (!player || player.isBot) return;
+          if (state.selectedGame !== 'math') return;
+          if (state.playMode === 'online') {
+            const room = state.currentRoomData;
+            if (!room || room.status !== 'playing' || state.onlineSubmitting) return;
+            const active = room.players[room.activePlayerIndex];
+            if (!active || active.uid !== state.fbUid) return;
+          } else {
+            if (state.isLocked) return;
+            const player = state.players[state.activePlayerIndex];
+            if (!player || player.isBot) return;
+          }
 
           if (e.key >= '0' && e.key <= '9' && state.mathInput.length < 5) {
             state.mathInput += e.key;
@@ -2569,7 +4058,8 @@
             state.mathInput = state.mathInput.slice(0, -1);
             renderMathDisplay();
           } else if (e.key === 'Enter') {
-            submitMathAnswer(state.mathInput);
+            if (state.playMode === 'online') onlineSubmitMath(state.mathInput);
+            else submitMathAnswer(state.mathInput);
           }
         });
 
@@ -2601,7 +4091,7 @@
           if (b && a) {
             state.config.botUsername = b;
             state.config.appShortName = a;
-            savePersistent(STORAGE_KEY_CFG, state.config);
+            saveUserConfigToCloud();
             document.getElementById('invite-link-preview').value = getInviteLink();
             showToast('✅ تنظیمات لینک مینی‌اپ ذخیره شد!', 1800);
           }
@@ -2609,13 +4099,7 @@
 
         document.getElementById('copy-invite-btn').addEventListener('click', function () {
           sfx.click(); haptic('success');
-          const link = getInviteLink();
-          const ta = document.createElement('textarea');
-          ta.value = link;
-          document.body.appendChild(ta);
-          ta.select();
-          try { document.execCommand('copy'); } catch (e) {}
-          document.body.removeChild(ta);
+          copyTextToClipboard(getInviteLink());
           const rewarded = claimDailyInviteReward();
           showToast(rewarded ? '📋 لینک کپی شد! (+۵۰ امتیاز هدیه دعوت)' : '📋 لینک دعوت کپی شد!', 2200);
         });
@@ -2650,28 +4134,45 @@
           btn.addEventListener('click', function () { sfx.click(); state.lbFilter = btn.dataset.filter; renderLeaderboard(); });
         });
 
-        // ریست آمار محلی
+        // ریست آمار
         document.getElementById('open-reset-confirm-btn').addEventListener('click', function () { sfx.click(); document.getElementById('reset-confirm-modal').classList.remove('hidden'); });
         document.getElementById('cancel-reset-btn').addEventListener('click', function () { sfx.click(); document.getElementById('reset-confirm-modal').classList.add('hidden'); });
         document.getElementById('confirm-reset-btn').addEventListener('click', function () {
           sfx.click();
           state.lbData = {};
-          savePersistent(STORAGE_KEY_LB, {});
           updateLobbyRankMini();
           renderLeaderboard();
           document.getElementById('reset-confirm-modal').classList.add('hidden');
-          showToast('🗑️ آمار محلی با موفقیت پاک شد.', 1800);
+          showToast('🗑️ آمار نمایش داده‌شده پاک شد.', 1800);
         });
 
         // خروج به لابی و بازی مجدد
         document.getElementById('quit-game-btn').addEventListener('click', function () {
+          if (state.playMode === 'online') {
+            leaveOnlineRoom();
+            return;
+          }
           sfx.click(); clearAllTimers(); hideToast();
           document.getElementById('game-screen').classList.add('hidden');
           document.getElementById('round-end-modal').classList.add('hidden');
           document.getElementById('lobby-screen').classList.remove('hidden');
         });
-        document.getElementById('play-again-btn').addEventListener('click', function () {
+
+        document.getElementById('play-again-btn').addEventListener('click', async function () {
           sfx.click();
+          if (state.playMode === 'online' && state.currentRoomData && state.fbUser && fbDb) {
+            const room = state.currentRoomData;
+            if (room.hostUid === state.fbUid) {
+              try {
+                const roomRef = doc(fbDb, 'artifacts', APP_ID, 'public', 'data', 'rooms', room.roomId);
+                await updateDoc(roomRef, { status: 'waiting', updatedAt: Date.now() });
+                return;
+              } catch (e) {}
+            } else {
+              leaveOnlineRoom();
+              return;
+            }
+          }
           document.getElementById('victory-screen').classList.add('hidden');
           document.getElementById('lobby-screen').classList.remove('hidden');
         });
@@ -2690,12 +4191,7 @@
               return;
             }
           } catch (e) {}
-          const ta = document.createElement('textarea');
-          ta.value = `${shareText}\n${link}`;
-          document.body.appendChild(ta);
-          ta.select();
-          try { document.execCommand('copy'); } catch (e) {}
-          document.body.removeChild(ta);
+          copyTextToClipboard(`${shareText}\n${link}`);
           showToast('📋 متن نتیجه و لینک دعوت کپی شد!', 2000);
         });
       }
