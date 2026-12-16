@@ -1,0 +1,220 @@
+/* ==================== پایه و بهینه‌سازی موبایل / تلگرام ==================== */
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+html,
+body {
+  font-family: 'Vazirmatn', Tahoma, system-ui, -apple-system, sans-serif;
+  background-color: #090e1a;
+  color: #f8fafc;
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overscroll-behavior-y: none;
+}
+
+/* پشتیبانی از Safe Area گوشی‌های جدید و مینی‌اپ تلگرام */
+.safe-area-pad {
+  padding-top: max(0.75rem, env(safe-area-inset-top), var(--tg-safe-area-inset-top, 0px));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px));
+  padding-left: max(0.875rem, env(safe-area-inset-left));
+  padding-right: max(0.875rem, env(safe-area-inset-right));
+}
+
+/* مخفی کردن اسکرول‌بار افقی */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ==================== کارت مینیمال شیشه‌ای ==================== */
+.surface-card {
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+/* صفحه لودینگ اولیه (Splash) */
+#splash-screen {
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+#splash-screen.splash-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ==================== انیمیشن‌های کلیدی بازی ==================== */
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+.animate-pop {
+  animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* شمارش معکوس بزرگ ۴ ثانیه‌ای شروع بازی */
+@keyframes countdownPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.animate-countdown {
+  animation: countdownPop 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* لرزش خطا و انفجار */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.animate-shake {
+  animation: shake 0.32s ease-in-out;
+}
+
+/* تپش کارت بمب در ۱۰ ثانیه پایانی */
+@keyframes bombPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.55);
+    border-color: rgba(244, 63, 94, 0.95);
+  }
+  50% {
+    box-shadow: 0 0 26px 2px rgba(244, 63, 94, 0.35);
+    border-color: rgba(251, 113, 133, 1);
+  }
+}
+.bomb-urgent {
+  animation: bombPulse 0.6s infinite;
+}
+
+/* هاله قرمز لبه‌های صفحه در ۱۰ ثانیه پایانی */
+@keyframes edgeDanger {
+  0%, 100% {
+    box-shadow: inset 0 0 24px rgba(244, 63, 94, 0.3);
+  }
+  50% {
+    box-shadow: inset 0 0 54px rgba(244, 63, 94, 0.62);
+  }
+}
+.screen-danger-glow {
+  animation: edgeDanger 0.65s infinite;
+}
+
+/* نشان +۳ ثانیه هنگام تغییر نوبت زیر ۵ ثانیه */
+@keyframes bonusRise {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.8);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-16px) scale(1);
+  }
+}
+.animate-bonus {
+  animation: bonusRise 0.95s ease-out forwards;
+}
+
+/* حلقه بازیکن فعال در نوار ترتیب نوبت */
+@keyframes activeRing {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(56, 189, 248, 0);
+  }
+}
+.active-player-ring {
+  animation: activeRing 1.4s infinite;
+}
+
+/* شناور بودن جام قهرمانی */
+@keyframes floatTrophy {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.animate-trophy {
+  animation: floatTrophy 2.2s ease-in-out infinite;
+}
+
+/* ==================== واکنش‌های ایموجی شناور تماشاگران ==================== */
+@keyframes reactionFloatUp {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(-30px) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-240px) scale(0.95);
+  }
+}
+.reaction-float-item {
+  position: absolute;
+  bottom: 72px;
+  font-size: 2rem;
+  line-height: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
+  animation: reactionFloatUp 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ==================== حالت‌های دکمه‌های گزینه‌ها ==================== */
+.option-btn {
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.option-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.option-btn:disabled {
+  cursor: default;
+}
+
+/* غیرفعال‌سازی دکمه‌ها زمانی که نوبت بازیکن دیگری است */
+.spectator-locked {
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+/* بوم بازی تله رنگ‌ها (وضوح بالا در صفحات رتینا) */
+#stroop-canvas {
+  image-rendering: -webkit-optimize-contrast;
+}
