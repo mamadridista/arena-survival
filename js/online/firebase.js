@@ -1,5 +1,9 @@
 // ==================== اتصال به Firebase، احراز هویت، همگام‌سازی ساعت سرور و جدول جهانی ====================
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+import {
+  initializeApp,
+  getApps,
+  getApp
+} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import {
   getAuth,
   signInAnonymously,
@@ -30,7 +34,6 @@ import {
   updateLobbyScoreBadge
 } from '../core/scoring.js';
 
-// بازصادرات توابع Firestore برای استفاده یکپارچه در roomService.js و reactions.js
 export {
   doc,
   getDoc,
@@ -48,7 +51,6 @@ export {
   increment
 };
 
-// ==================== مسیرهای استاندارد کالکشن‌ها و اسناد در Firestore ====================
 export function getRoomsCollectionRef() {
   return collection(state.fb.db, 'artifacts', APP_ID, 'public', 'data', 'rooms');
 }
@@ -85,7 +87,23 @@ export function getWordSuggestionsCollectionRef() {
   return collection(state.fb.db, 'artifacts', APP_ID, 'public', 'data', 'word_suggestions');
 }
 
-// ==================== بروزرسانی وضعیت اتصال در لابی ====================
+function formatFirebaseErrorReason(err) {
+  const code = String(err?.code || err?.message || '');
+  if (code.includes('unauthorized-domain')) {
+    return 'دامنه مجاز نیست (با localhost یا گیت‌هاب باز کنید)';
+  }
+  if (code.includes('operation-not-allowed') || code.includes('admin-restricted-operation')) {
+    return 'ورود Anonymous در Firebase فعال نیست';
+  }
+  if (code.includes('api-key-not-valid') || code.includes('invalid-api-key')) {
+    return 'مقدار apiKey در تنظیمات نامعتبر است';
+  }
+  if (code.includes('network-request-failed')) {
+    return 'خطای شبکه/فیلترشکن (برای تلاش مجدد بزنید)';
+  }
+  return code ? `خطای اتصال (${code})` : 'خطا در اتصال آنلاین';
+}
+
 function setOnlineConnectionUI(status, text, showConfigWarning = false) {
   const dot = document.getElementById('online-status-dot');
   const label = document.getElementById('online-status-text');
@@ -105,6 +123,13 @@ function setOnlineConnectionUI(status, text, showConfigWarning = false) {
 
   if (label) {
     label.textContent = text;
+    if (status === 'error') {
+      label.className = 'text-xs font-bold text-rose-300 cursor-pointer underline decoration-dotted';
+      label.onclick = () => initFirebase();
+    } else {
+      label.className = 'text-xs font-bold text-slate-300';
+      label.onclick = null;
+    }
   }
 
   if (warnBox) {
@@ -116,7 +141,6 @@ function setOnlineConnectionUI(status, text, showConfigWarning = false) {
   if (joinBtn) joinBtn.disabled = !isReady;
 }
 
-// ==================== محاسبه اختلاف ساعت دستگاه با سرور (رفع ناهماهنگی تایمر بین گوشی‌ها) ====================
 async function syncServerClock(uid) {
   try {
     const clockRef = doc(state.fb.db, 'artifacts', APP_ID, 'users', uid, 'meta', 'clock');
@@ -137,7 +161,6 @@ async function syncServerClock(uid) {
   }
 }
 
-// ==================== اتصال جدول امتیازات جهانی (Firestore) ====================
 function subscribeGlobalLeaderboard() {
   if (!state.fb.db) return;
 
@@ -173,7 +196,6 @@ function subscribeGlobalLeaderboard() {
     );
   } catch (e) {}
 
-  // ثبت تابع همگام‌سازی امتیاز کاربر فعلی پس از هر دست بازی
   setRemoteScoreSyncHandler(async (payload) => {
     if (!state.fb.ready || !state.fb.db || !payload?.uid) return;
     const ref = getLeaderboardDocRef(payload.uid);
@@ -186,7 +208,14 @@ function subscribeGlobalLeaderboard() {
         totalScore: Number(payload.totalScore || 0),
         wins: Number(payload.wins || 0),
         matches: Number(payload.matches || 0),
-        byGame: payload.byGame || { quiz: 0, words: 0, math: 0, stroop: 0 },
+        byGame: payload.byGame || {
+          quiz: 0,
+          words: 0,
+          math: 0,
+          stroop: 0,
+          spy: 0,
+          pattern: 0
+        },
         updatedAt: serverTimestamp()
       },
       { merge: true }
@@ -194,7 +223,6 @@ function subscribeGlobalLeaderboard() {
   });
 }
 
-// ==================== مقداردهی اولیه اتصال ابری ====================
 export async function initFirebase() {
   const cfg = getFirebaseConfig();
 
@@ -208,7 +236,7 @@ export async function initFirebase() {
   try {
     setOnlineConnectionUI('connecting', 'در حال اتصال...', false);
 
-    const app = initializeApp(cfg);
+    const app = getApps().length > 0 ? getApp() : initializeApp(cfg);
     const auth = getAuth(app);
     const db = getFirestore(app);
 
@@ -216,7 +244,6 @@ export async function initFirebase() {
     state.fb.auth = auth;
     state.fb.db = db;
 
-    // ورود خودکار کاربر
     let userCredential;
     if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
       userCredential = await signInWithCustomToken(auth, __initial_auth_token);
@@ -234,7 +261,6 @@ export async function initFirebase() {
       state.localSetupPlayers[0].uid = uid;
     }
 
-    // همگام‌سازی ساعت سرور در پس‌زمینه
     syncServerClock(uid);
 
     state.fb.ready = true;
@@ -244,9 +270,10 @@ export async function initFirebase() {
     subscribeGlobalLeaderboard();
     return true;
   } catch (err) {
+    console.error('Firebase init error:', err);
     state.fb.ready = false;
-    state.fb.error = err?.message || 'FIREBASE_INIT_ERROR';
-    setOnlineConnectionUI('error', 'خطا در اتصال آنلاین', false);
+    state.fb.error = err?.code || err?.message || 'FIREBASE_INIT_ERROR';
+    setOnlineConnectionUI('error', formatFirebaseErrorReason(err), false);
     return false;
   }
 }

@@ -1,5 +1,6 @@
-// ==================== مدیریت امتیازات تجمعی، رده‌بندی و ذخیره‌سازی ترکیبی (Local + Cloud) ====================
+// ==================== سیستم امتیازدهی تجمعی، رده‌بندی مسابقه و جدول امتیازات محلی/ابری ====================
 import {
+  ALL_GAME_IDS,
   REWARDS_LARGE_MATCH,
   REWARDS_SMALL_MATCH,
   STORAGE_KEYS,
@@ -9,171 +10,204 @@ import { state, saveLocalScoresToStorage } from '../state.js';
 
 let remoteScoreSyncHandler = null;
 
-// اتصال تابع همگام‌سازی ابری (توسط firebase.js ثبت می‌شود تا وابستگی چرخشی ایجاد نشود)
-export function setRemoteScoreSyncHandler(fn) {
-  remoteScoreSyncHandler = typeof fn === 'function' ? fn : null;
+function createEmptyByGameMap() {
+  return {
+    quiz: 0,
+    words: 0,
+    math: 0,
+    stroop: 0,
+    spy: 0,
+    pattern: 0
+  };
 }
 
-// ==================== خواندن و ذخیره جدول امتیازات محلی در localStorage ====================
+// ثبت کالبک همگام‌سازی امتیاز کاربر با Firestore
+export function setRemoteScoreSyncHandler(handler) {
+  remoteScoreSyncHandler = typeof handler === 'function' ? handler : null;
+}
+
+// ==================== محاسبه رده‌بندی نهایی و امتیازات هر دست ====================
+// ۴ نفره و بیشتر: اول ۱۰۰، دوم ۵۰، سوم ۳۰ | ۲ و ۳ نفره: فقط نفر اول ۱۰۰
+export function calculateMatchStandings(players = [], championId = null) {
+  const list = Array.isArray(players) ? [...players] : [];
+  if (list.length === 0) return [];
+
+  const totalPlayers = list.length;
+  const rewardsTable = totalPlayers >= 4 ? REWARDS_LARGE_MATCH : REWARDS_SMALL_MATCH;
+
+  const sorted = list.sort((a, b) => {
+    const aIsChamp = championId && a.id === championId;
+    const bIsChamp = championId && b.id === championId;
+    if (aIsChamp && !bIsChamp) return -1;
+    if (!aIsChamp && bIsChamp) return 1;
+
+    if (a.alive && !b.alive) return -1;
+    if (!a.alive && b.alive) return 1;
+
+    const orderDiff = Number(b.eliminatedOrder || 0) - Number(a.eliminatedOrder || 0);
+    if (orderDiff !== 0) return orderDiff;
+
+    return Number(b.correctCount || 0) - Number(a.correctCount || 0);
+  });
+
+  return sorted.map((p, index) => {
+    const rank = index + 1;
+    const earnedPoints = Number(rewardsTable[rank] || 0);
+    const prevSessionScore = Number(p.sessionScore || 0);
+    const sessionScore = prevSessionScore + earnedPoints;
+
+    return {
+      id: p.id,
+      uid: p.uid || p.id,
+      name: p.name || `بازیکن ${rank}`,
+      avatar: p.avatar || '🦁',
+      isBot: Boolean(p.isBot),
+      rank,
+      earnedPoints,
+      sessionScore,
+      correctCount: Number(p.correctCount || 0)
+    };
+  });
+}
+
+// ==================== مدیریت جدول امتیازات محلی (localStorage) ====================
 export function loadLocalLeaderboard() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS.LEADERBOARD);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        state.leaderboard.localEntries = parsed;
-        return parsed;
-      }
-    }
-  } catch (e) {}
-  state.leaderboard.localEntries = [];
-  return [];
-}
-
-function saveLocalLeaderboard(entries) {
-  state.leaderboard.localEntries = entries;
-  try {
-    localStorage.setItem(STORAGE_KEYS.LEADERBOARD, JSON.stringify(entries));
-  } catch (e) {}
-}
-
-// ==================== محاسبه امتیاز هر نفر در پایان یک دست (بند ۱۲) ====================
-// ۴ نفر به بالا: اول ۱۰۰، دوم ۵۰، سوم ۳۰
-// ۲ یا ۳ نفره: فقط نفر اول ۱۰۰ و بقیه ۰
-export function getRewardForRank(rank, totalPlayersAtStart) {
-  const table = Number(totalPlayersAtStart) >= 4 ? REWARDS_LARGE_MATCH : REWARDS_SMALL_MATCH;
-  return Number(table[rank] || 0);
-}
-
-// ==================== ثبت نتایج پایان مسابقه در حافظه محلی و سرور ====================
-export async function recordMatchResults({ standings = [], game = 'quiz', isOnline = false } = {}) {
-  const entries = loadLocalLeaderboard();
-  const now = Date.now();
-
-  standings.forEach((player) => {
-    const earned = Number(player.earnedPoints || 0);
-    const isMe = isOnline
-      ? player.uid === state.myUid
-      : player.id === 'local_p_1' || player.uid === state.myUid;
-
-    // به‌روزرسانی امتیاز تجمعی در لابی حالت تک‌گوشی
-    if (!isOnline) {
-      const setupSlot = state.localSetupPlayers.find((p) => p.id === player.id);
-      if (setupSlot) {
-        setupSlot.sessionScore = Number(setupSlot.sessionScore || 0) + earned;
-      }
-    }
-
-    // فقط بازیکنان انسانی یا دارای امتیاز در جدول ذخیره شوند
-    if (player.isBot && earned <= 0) return;
-
-    const entryKey = isMe ? state.myUid : (player.uid || player.id);
-    let existing = entries.find((item) => item.uid === entryKey);
-
-    if (!existing) {
-      existing = {
-        uid: entryKey,
-        name: isMe ? state.myName : player.name,
-        avatar: isMe ? state.myAvatar : player.avatar,
-        isBot: Boolean(player.isBot),
-        totalScore: 0,
-        wins: 0,
-        matches: 0,
-        byGame: { quiz: 0, words: 0, math: 0, stroop: 0 },
-        updatedAt: now
-      };
-      entries.push(existing);
-    }
-
-    existing.name = isMe ? state.myName : player.name;
-    existing.avatar = isMe ? state.myAvatar : player.avatar;
-    existing.totalScore = Number(existing.totalScore || 0) + earned;
-    existing.matches = Number(existing.matches || 0) + 1;
-    if (player.rank === 1) {
-      existing.wins = Number(existing.wins || 0) + 1;
-    }
-    if (!existing.byGame) {
-      existing.byGame = { quiz: 0, words: 0, math: 0, stroop: 0 };
-    }
-    existing.byGame[game] = Number(existing.byGame[game] || 0) + earned;
-    existing.updatedAt = now;
-
-    // همگام‌سازی امتیاز کاربر فعلی با Firestore (جدول جهانی)
-    if (isMe && remoteScoreSyncHandler) {
-      remoteScoreSyncHandler({
-        uid: state.myUid,
-        name: state.myName,
-        avatar: state.myAvatar,
-        totalScore: existing.totalScore,
-        wins: existing.wins,
-        matches: existing.matches,
-        byGame: { ...existing.byGame },
-        updatedAt: now
-      }).catch(() => {});
-    }
-  });
-
-  if (!isOnline) {
-    saveLocalScoresToStorage();
+    const raw = localStorage.getItem(STORAGE_KEYS.leaderboard);
+    const parsed = raw ? JSON.parse(raw) : [];
+    state.leaderboard.localEntries = Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    state.leaderboard.localEntries = [];
   }
-
-  saveLocalLeaderboard(entries);
-  updateLobbyScoreBadge();
+  return state.leaderboard.localEntries;
 }
 
-// ==================== ریست امتیاز تجمعی بازیکنان در حالت تک‌گوشی ====================
-export function resetLocalSessionScores() {
-  state.localSetupPlayers.forEach((p) => {
-    p.sessionScore = 0;
-  });
-  saveLocalScoresToStorage();
+function persistLocalLeaderboard() {
+  try {
+    localStorage.setItem(
+      STORAGE_KEYS.leaderboard,
+      JSON.stringify(state.leaderboard.localEntries || [])
+    );
+  } catch (e) {}
 }
 
-// ==================== پاکسازی کامل آمار جدول محلی ====================
 export function clearLocalLeaderboard() {
-  saveLocalLeaderboard([]);
+  state.leaderboard.localEntries = [];
+  try {
+    localStorage.removeItem(STORAGE_KEYS.leaderboard);
+  } catch (e) {}
   resetLocalSessionScores();
   updateLobbyScoreBadge();
 }
 
-// ==================== دریافت امتیاز کل کاربر فعلی و نمایش در هدر لابی ====================
-export function getMyTotalScore() {
-  const globalMe = state.leaderboard.globalEntries.find((e) => e.uid === state.myUid);
-  const localMe = state.leaderboard.localEntries.find((e) => e.uid === state.myUid);
-  const best = Math.max(
-    Number(globalMe?.totalScore || 0),
-    Number(localMe?.totalScore || 0)
-  );
-  return best;
+// ==================== ثبت نتایج پایان مسابقه در جدول محلی و ابری ====================
+export async function recordMatchResults({ standings = [], game = 'quiz', isOnline = false } = {}) {
+  if (!Array.isArray(standings) || standings.length === 0) return;
+
+  if (!isOnline && Array.isArray(state.localSetupPlayers)) {
+    state.localSetupPlayers.forEach((lp) => {
+      const found = standings.find((s) => s.id === lp.id);
+      if (found) {
+        lp.sessionScore = Number(found.sessionScore || 0);
+      }
+    });
+    saveLocalScoresToStorage();
+  }
+
+  const entries = loadLocalLeaderboard();
+  const gameKey = ALL_GAME_IDS.includes(game) ? game : 'quiz';
+
+  standings.forEach((item) => {
+    if (item.isBot) return;
+
+    const uid = String(item.uid || item.id);
+    const earned = Number(item.earnedPoints || 0);
+    const isWinner = Number(item.rank) === 1;
+
+    let record = entries.find((e) => String(e.uid) === uid);
+    if (!record) {
+      record = {
+        uid,
+        name: item.name || 'بازیکن',
+        avatar: item.avatar || '🦁',
+        totalScore: 0,
+        wins: 0,
+        matches: 0,
+        byGame: createEmptyByGameMap(),
+        updatedAt: Date.now()
+      };
+      entries.push(record);
+    }
+
+    record.name = item.name || record.name;
+    record.avatar = item.avatar || record.avatar;
+    record.totalScore = Number(record.totalScore || 0) + earned;
+    record.wins = Number(record.wins || 0) + (isWinner ? 1 : 0);
+    record.matches = Number(record.matches || 0) + 1;
+    record.byGame = { ...createEmptyByGameMap(), ...(record.byGame || {}) };
+    record.byGame[gameKey] = Number(record.byGame[gameKey] || 0) + earned;
+    record.updatedAt = Date.now();
+  });
+
+  state.leaderboard.localEntries = entries;
+  persistLocalLeaderboard();
+  updateLobbyScoreBadge();
+
+  const myRecord = entries.find((e) => String(e.uid) === String(state.myUid));
+  if (myRecord && remoteScoreSyncHandler) {
+    try {
+      await remoteScoreSyncHandler(myRecord);
+    } catch (e) {}
+  }
 }
 
-export function updateLobbyScoreBadge() {
-  const el = document.getElementById('lobby-my-rank-mini');
-  if (!el) return;
-  const score = getMyTotalScore();
-  el.textContent = `${toPersianDigits(score)} امتیاز`;
-}
-
-// ==================== مرتب‌سازی جدول امتیازات بر اساس اسکوپ و فیلتر بازی ====================
+// ==================== دریافت لیست مرتب‌شده جدول امتیازات (نمایش ۰ برای بدون امتیازها) ====================
 export function getSortedLeaderboard(scope = 'global', filter = 'all') {
   const source =
-    scope === 'global' && state.leaderboard.globalEntries.length > 0
-      ? state.leaderboard.globalEntries
-      : state.leaderboard.localEntries;
+    scope === 'local'
+      ? state.leaderboard.localEntries || []
+      : state.leaderboard.globalEntries || [];
 
-  return [...source]
-    .map((item) => {
-      const score =
+  return source
+    .map((entry) => {
+      const rawScore =
         filter === 'all'
-          ? Number(item.totalScore || 0)
-          : Number(item.byGame?.[filter] || 0);
+          ? Number(entry.totalScore || 0)
+          : Number(entry.byGame?.[filter] || 0);
+      const displayScore = Number.isFinite(rawScore) ? Math.max(0, rawScore) : 0;
+
       return {
-        ...item,
-        displayScore: score
+        ...entry,
+        displayScore
       };
     })
     .sort((a, b) => {
       if (b.displayScore !== a.displayScore) return b.displayScore - a.displayScore;
       return Number(b.wins || 0) - Number(a.wins || 0);
     });
+}
+
+export function getMyTotalScore() {
+  const myUid = String(state.myUid || '');
+  const localMe = (state.leaderboard.localEntries || []).find((e) => String(e.uid) === myUid);
+  if (localMe) return Math.max(0, Number(localMe.totalScore || 0));
+
+  const globalMe = (state.leaderboard.globalEntries || []).find((e) => String(e.uid) === myUid);
+  return Math.max(0, Number(globalMe?.totalScore || 0));
+}
+
+export function updateLobbyScoreBadge() {
+  const el = document.getElementById('lobby-my-rank-mini');
+  if (el) {
+    el.textContent = `${toPersianDigits(getMyTotalScore())} امتیاز`;
+  }
+}
+
+export function resetLocalSessionScores() {
+  if (Array.isArray(state.localSetupPlayers)) {
+    state.localSetupPlayers.forEach((p) => {
+      p.sessionScore = 0;
+    });
+    saveLocalScoresToStorage();
+  }
 }

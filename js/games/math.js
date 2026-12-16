@@ -17,7 +17,6 @@ export function createMathChallenge(level = 1) {
   let answer = 0;
 
   if (lv === 1) {
-    // سطح ۱: جمع و تفریق ساده
     if (Math.random() < 0.55) {
       const a = randInt(3, 24);
       const b = randInt(2, 19);
@@ -31,7 +30,6 @@ export function createMathChallenge(level = 1) {
       expression = `${a} - ${b} = ?`;
     }
   } else if (lv === 2) {
-    // سطح ۲: جمع و تفریق دو رقمی یا ضرب پایه
     const mode = Math.random();
     if (mode < 0.35) {
       const a = randInt(12, 48);
@@ -51,7 +49,6 @@ export function createMathChallenge(level = 1) {
       expression = `${a} × ${b} = ?`;
     }
   } else if (lv === 3) {
-    // سطح ۳: ضرب تا ۱۲، تقسیم رند، جمع و تفریق سریع
     const mode = Math.random();
     if (mode < 0.35) {
       const a = randInt(4, 12);
@@ -77,7 +74,6 @@ export function createMathChallenge(level = 1) {
       expression = `${a} - ${b} = ?`;
     }
   } else {
-    // سطح ۴ به بالا: عبارات ترکیبی دو مرحله‌ای با پاسخ صحیح مثبت
     const mode = Math.random();
     if (mode < 0.45) {
       const a = randInt(3, 10);
@@ -150,7 +146,7 @@ function pulseDisplayError() {
   }, 450);
 }
 
-// ==================== پردازش کلیدهای کیبورد عددی و ثبت پاسخ ====================
+// ==================== پردازش کلیدهای کیبورد عددی و ثبت پاسخ (فقط با زدن دکمه تایید) ====================
 function handleMathKeyInput(key) {
   if (mathLocked) return;
   if (!state.match.active || state.match.phase !== 'playing' || state.match.game !== 'math') return;
@@ -173,20 +169,6 @@ function handleMathKeyInput(key) {
     sfx.click();
     haptic('light');
     renderMathChallenge(challenge, { locked: false });
-
-    // ثبت سریع خودکار به محض تطابق کامل عدد واردشده با پاسخ صحیح
-    if (Number(currentInput) === Number(challenge.answer)) {
-      mathLocked = true;
-      sfx.success();
-      haptic('success');
-      if (mathAnswerCallback) {
-        mathAnswerCallback({
-          isCorrect: true,
-          userAnswer: currentInput,
-          correctAnswer: challenge.correctAnswer
-        });
-      }
-    }
     return;
   }
 
@@ -247,7 +229,6 @@ export function bindMathEvents(onAnswerSubmit) {
     });
   }
 
-  // پشتیبانی از کیبورد فیزیکی در دسکتاپ/تبلت
   document.addEventListener('keydown', (e) => {
     if (
       state.screen !== 'game' ||

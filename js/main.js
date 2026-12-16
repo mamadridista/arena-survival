@@ -1,11 +1,7 @@
-// ==================== نقطه ورود اصلی برنامه، هماهنگی ماژول‌ها، موتور بازی و ربات‌ها ====================
+// ==================== نقطه ورود اصلی برنامه، هماهنگی ماژول‌ها، موتور ۶ بازی و ربات‌ها ====================
 import {
-  GAME_MODES,
   BOT_DELAY_MIN_MS,
-  BOT_DELAY_MAX_MS,
-  WORD_MAX_LIVES,
-  WORD_ERROR_PENALTY_SEC,
-  toPersianDigits
+  BOT_DELAY_MAX_MS
 } from './config.js';
 import {
   state,
@@ -24,7 +20,6 @@ import {
 } from './telegram.js';
 import { sfx, syncSoundButtons, toggleSound } from './audio.js';
 import {
-  getSyncedNow,
   getRemainingMs,
   showBonusTimeEffect,
   stopBombTimer,
@@ -71,7 +66,6 @@ import {
   createInitialWordChallenge,
   createNextWordChallenge,
   hideWordInlineAlert,
-  renderWordsChallenge,
   bindWordsEvents,
   pickWordBotMove
 } from './games/words.js';
@@ -85,6 +79,16 @@ import {
   bindStroopEvents,
   pickStroopBotAnswer
 } from './games/stroop.js';
+import {
+  createSpyChallenge,
+  bindSpyEvents,
+  pickSpyBotAnswer
+} from './games/spy.js';
+import {
+  createPatternChallenge,
+  bindPatternEvents,
+  pickPatternBotAnswer
+} from './games/pattern.js';
 import {
   hideSplashScreen,
   showScreen,
@@ -118,12 +122,12 @@ import {
   bindModalEvents
 } from './ui/modals.js';
 
-// نشانگرهای جلوگیری از اجرای تکراری در همگام‌سازی زنده
 let lastPhaseSignature = '';
 let lastVictoryRecordedSignature = '';
 let lastRoundEndsAtObserved = 0;
+let lastWordsStateSignature = '';
 
-// ==================== ساخت چالش جدید متناسب با نوع بازی ====================
+// ==================== ساخت چالش جدید متناسب با نوع بازی (هر ۶ بازی) ====================
 async function generateChallengeForMatch(matchSnapshot, { isRoundStart = false, acceptedWord = '' } = {}) {
   const game = matchSnapshot.game || 'quiz';
 
@@ -153,19 +157,28 @@ async function generateChallengeForMatch(matchSnapshot, { isRoundStart = false, 
     return { challenge: createMathChallenge(level) };
   }
 
+  if (game === 'spy') {
+    return { challenge: createSpyChallenge() };
+  }
+
+  if (game === 'pattern') {
+    const roundNum = Math.max(1, Number(matchSnapshot.round || 1));
+    return { challenge: createPatternChallenge(roundNum) };
+  }
+
   return { challenge: createStroopChallenge() };
 }
 
 // پیش‌بارگذاری داده‌های بازی در طول شمارش معکوس ۴ ثانیه‌ای شروع
 async function preloadGameAssets(game) {
   if (game === 'quiz') {
-    await ensureQuizDataLoaded(state.match.usedQuizIndices);
+    await ensureQuizDataLoaded();
   } else if (game === 'words') {
     await ensureWordsDataLoaded();
   }
 }
 
-// ==================== مدیریت هوشمند نوبت ربات‌ها ====================
+// ==================== مدیریت هوشمند نوبت ربات‌ها برای هر ۶ بازی ====================
 function cancelBotTurn() {
   if (state.timers.botTimeout) {
     clearTimeout(state.timers.botTimeout);
@@ -185,8 +198,11 @@ function scheduleBotTurnIfNeeded() {
   const remMs = getRemainingMs(state.match.roundEndsAt);
   if (remMs <= 350) return;
 
+  const extraPatternDelay = state.match.game === 'pattern' ? 1300 : 0;
   const rawDelay =
-    BOT_DELAY_MIN_MS + Math.floor(Math.random() * (BOT_DELAY_MAX_MS - BOT_DELAY_MIN_MS));
+    extraPatternDelay +
+    BOT_DELAY_MIN_MS +
+    Math.floor(Math.random() * (BOT_DELAY_MAX_MS - BOT_DELAY_MIN_MS));
   const delay = Math.min(rawDelay, Math.max(450, remMs - 250));
   const expectedRound = state.match.round;
   const expectedTurnCursor = state.match.turnCursor;
@@ -266,6 +282,37 @@ function scheduleBotTurnIfNeeded() {
           correctAnswer: challenge.correctAnswer
         });
       }
+      return;
+    }
+
+    if (game === 'spy') {
+      const chosenIdx = pickSpyBotAnswer(challenge);
+      const isCorrect = chosenIdx === challenge.spyIndex;
+      if (isCorrect) {
+        sfx.success();
+        await handleCorrectTurnMove();
+      } else {
+        sfx.error();
+        await handleEliminationMove({
+          reason: `${botNow.name} جاسوس را اشتباه حدس زد!`,
+          correctAnswer: challenge.correctAnswer
+        });
+      }
+      return;
+    }
+
+    if (game === 'pattern') {
+      const isCorrect = pickPatternBotAnswer();
+      if (isCorrect) {
+        sfx.success();
+        await handleCorrectTurnMove();
+      } else {
+        sfx.error();
+        await handleEliminationMove({
+          reason: `${botNow.name} ترتیب الگو را اشتباه زد!`,
+          correctAnswer: challenge.correctAnswer
+        });
+      }
     }
   }, delay);
 }
@@ -274,36 +321,42 @@ function scheduleBotTurnIfNeeded() {
 function beginBombLoopForCurrentMatch() {
   startRoundBombTimer({
     onExpire: async () => {
-      if (!state.match.active || state.match.phase !== 'playing') return;
-      const victim = getCurrentTurnPlayer();
-      const correctAns = state.match.currentChallenge?.correctAnswer || '';
-
-      if (!state.match.isOnline) {
-        await handleEliminationMove({
-          playerId: victim?.id,
-          reason: 'زمان بمب تمام شد!',
-          correctAnswer: correctAns
-        });
-        return;
-      }
-
-      // در حالت آنلاین، میزبان بلافاصله حذف را ثبت می‌کند؛ اگر میزبان قطع شد، کلاینت‌های دیگر با تاخیر ۱.۵ ثانیه جایگزین می‌شوند
-      const delay = amIOnlineHost() ? 0 : 1500;
-      setTimeout(async () => {
+      try {
         if (!state.match.active || state.match.phase !== 'playing') return;
-        if (getRemainingMs(state.match.roundEndsAt) > 0) return;
+        const victim = getCurrentTurnPlayer();
+        const correctAns = state.match.currentChallenge?.correctAnswer || '';
 
-        await handleEliminationMove({
-          playerId: getCurrentTurnPlayer()?.id,
-          reason: 'زمان بمب تمام شد!',
-          correctAnswer: state.match.currentChallenge?.correctAnswer || ''
-        });
-      }, delay);
+        if (!state.match.isOnline || amIOnlineHost()) {
+          await handleEliminationMove({
+            playerId: victim?.id,
+            reason: 'زمان بمب تمام شد!',
+            correctAnswer: correctAns
+          });
+          return;
+        }
+
+        setTimeout(async () => {
+          try {
+            if (!state.match.active || state.match.phase !== 'playing') return;
+            if (getRemainingMs(state.match.roundEndsAt) > 0) return;
+
+            await handleEliminationMove({
+              playerId: getCurrentTurnPlayer()?.id,
+              reason: 'زمان بمب تمام شد!',
+              correctAnswer: state.match.currentChallenge?.correctAnswer || ''
+            });
+          } catch (err) {
+            console.error('Fallback expiration error:', err);
+          }
+        }, 1500);
+      } catch (err) {
+        console.error('Bomb expiration error:', err);
+      }
     }
   });
 }
 
-// ==================== ثبت حرکت صحیح / پاس بمب و انتقال نوبت (+۳ ثانیه زیر ۵ ثانیه) ====================
+// ==================== ثبت حرکت صحیح / پاس بمب و انتقال نوبت (تنظیم روی ۳ ثانیه در زمان زیر ۳ ثانیه) ====================
 async function handleCorrectTurnMove({ acceptedWord = '', isPass = false } = {}) {
   if (!state.match.active || state.match.phase !== 'playing') return;
   cancelBotTurn();
@@ -314,7 +367,6 @@ async function handleCorrectTurnMove({ acceptedWord = '', isPass = false } = {})
   const isWords = state.match.game === 'words';
   const isMath = state.match.game === 'math';
 
-  // آماده‌سازی لیست کلمات استفاده‌شده در بازی کلمات
   const prevUsedWords = Array.isArray(state.match.usedWords) ? [...state.match.usedWords] : [];
   const prevWordChain = Array.isArray(state.match.wordChain) ? [...state.match.wordChain] : [];
   if (isWords && acceptedWord) {
@@ -322,8 +374,8 @@ async function handleCorrectTurnMove({ acceptedWord = '', isPass = false } = {})
     prevWordChain.push(acceptedWord);
   }
 
-  // محاسبه سطح جدید بازی ریاضی
-  const totalCorrectSoFar = state.match.players.reduce(
+  const playersList = Array.isArray(state.match.players) ? state.match.players : [];
+  const totalCorrectSoFar = playersList.reduce(
     (sum, p) => sum + Number(p.correctCount || 0),
     0
   );
@@ -370,7 +422,6 @@ async function handleCorrectTurnMove({ acceptedWord = '', isPass = false } = {})
     return;
   }
 
-  // حالت آنلاین: ثبت تراکنشی بدون تداخل
   const expectedRound = state.match.round;
   const expectedCursor = state.match.turnCursor;
 
@@ -465,7 +516,6 @@ async function startNextActiveRound({ isFirstRound = false } = {}) {
     return;
   }
 
-  // در حالت آنلاین، میزبان راند جدید را ایجاد می‌کند (با تایمر پشتیبان برای مهمان اگر میزبان قطع شد)
   const expectedPhase = isFirstRound ? 'starting' : 'round_end';
   const expectedRound = state.match.round;
 
@@ -496,32 +546,35 @@ function syncUIWithMatchPhase(forceTransition = false) {
   const match = state.match;
   if (!match.active) return;
 
-  const signature = `${match.phase}_${match.round}_${match.turnCursor}_${match.turnOrder?.join(',')}`;
+  const turnOrderStr = Array.isArray(match.turnOrder) ? match.turnOrder.join(',') : '';
+  const signature = `${match.phase}_${match.round}_${match.turnCursor}_${turnOrderStr}`;
   const isNewPhaseOrTurn = forceTransition || signature !== lastPhaseSignature;
 
-  // تشخیص اعمال +۳ ثانیه در حالت آنلاین برای نمایش افکت روی همه گوشی‌ها
   if (
     match.isOnline &&
     match.phase === 'playing' &&
     lastRoundEndsAtObserved > 0 &&
-    Number(match.roundEndsAt) > lastRoundEndsAtObserved + 1000
+    Number(match.roundEndsAt) > lastRoundEndsAtObserved + 350
   ) {
     showBonusTimeEffect();
   }
   lastRoundEndsAtObserved = Number(match.roundEndsAt || 0);
 
   if (!isNewPhaseOrTurn) {
-    // فقط رندر سبک در صورت تغییر جزئی (مثل کسر جان در کلمات)
     if (match.phase === 'playing') {
       renderGameHUD();
-      renderActiveChallengeView();
+      const wordsSig = `${match.wordLives}_${(match.wordChain || []).length}`;
+      if (match.game === 'words' && wordsSig !== lastWordsStateSignature) {
+        lastWordsStateSignature = wordsSig;
+        renderActiveChallengeView();
+      }
     }
     return;
   }
 
   lastPhaseSignature = signature;
+  lastWordsStateSignature = `${match.wordLives}_${(match.wordChain || []).length}`;
 
-  // ۱. فاز شمارش معکوس ۴ ثانیه‌ای شروع بازی
   if (match.phase === 'starting') {
     stopBombTimer();
     hideRoundEndModal();
@@ -537,7 +590,6 @@ function syncUIWithMatchPhase(forceTransition = false) {
         if (!state.match.isOnline || amIOnlineHost()) {
           startNextActiveRound({ isFirstRound: true });
         } else {
-          // اگر میزبان در لحظه شروع قطع شد، کلاینت پس از ۱.۲ ثانیه بازی را پیش می‌برد
           setTimeout(() => {
             if (state.match.active && state.match.phase === 'starting') {
               startNextActiveRound({ isFirstRound: true });
@@ -549,7 +601,6 @@ function syncUIWithMatchPhase(forceTransition = false) {
     return;
   }
 
-  // ۲. فاز جریان فعال بازی (تایمر ۳۰ ثانیه‌ای بمب)
   if (match.phase === 'playing') {
     stopOverlayCountdown();
     hideStartCountdownOverlay();
@@ -565,7 +616,6 @@ function syncUIWithMatchPhase(forceTransition = false) {
     return;
   }
 
-  // ۳. فاز پایان راند و نمایش فرد حذف‌شده با شمارش معکوس ۶ ثانیه‌ای خودکار
   if (match.phase === 'round_end') {
     cancelBotTurn();
     stopBombTimer();
@@ -598,7 +648,6 @@ function syncUIWithMatchPhase(forceTransition = false) {
     return;
   }
 
-  // ۴. فاز پایان مسابقه و صفحه قهرمانی با شمارش معکوس ۲۰ ثانیه‌ای خودکار
   if (match.phase === 'victory') {
     cancelBotTurn();
     stopBombTimer();
@@ -699,7 +748,6 @@ function handleOnlineRoomUpdate(roomData) {
     return;
   }
 
-  // وضعیت waiting (اتاق انتظار)
   if (state.match.active) {
     clearMatchTimers();
     stopOverlayCountdown();
@@ -735,7 +783,7 @@ function handleOnlineRoomRemoved(reason) {
   }
 }
 
-// ==================== اتصال رویدادهای ۴ بازی و کنترل‌های مسابقه ====================
+// ==================== اتصال رویدادهای هر ۶ بازی و کنترل‌های مسابقه ====================
 function bindAllGameplayEvents() {
   // ۱. کوییز
   bindQuizEvents(async ({ isCorrect, correctAnswer }) => {
@@ -750,14 +798,13 @@ function bindAllGameplayEvents() {
     }
   });
 
-  // ۲. بمب کلمات
+  // ۲. کلمات
   bindWordsEvents({
     onSuccess: async (cleanWord) => {
       if (state.match.isOnline && !isMyOnlineTurn()) return;
       await handleCorrectTurnMove({ acceptedWord: cleanWord });
     },
     onMistake: async ({ remainingLives, newRoundEndsAt }) => {
-      // همگام‌سازی کسر جان و کسر ۲ ثانیه جریمه در حالت آنلاین
       if (state.match.isOnline && isMyOnlineTurn()) {
         const expectedRound = state.match.round;
         const expectedCursor = state.match.turnCursor;
@@ -787,7 +834,7 @@ function bindAllGameplayEvents() {
     }
   });
 
-  // ۳. ریاضی انفجاری
+  // ۳. ریاضی
   bindMathEvents(async ({ isCorrect, correctAnswer }) => {
     if (state.match.isOnline && !isMyOnlineTurn()) return;
     if (isCorrect) {
@@ -813,14 +860,38 @@ function bindAllGameplayEvents() {
     }
   });
 
-  // دکمه‌های واکنش سریع ایموجی تماشاگران
+  // ۵. جاسوس کلمات
+  bindSpyEvents(async ({ isCorrect, correctAnswer }) => {
+    if (state.match.isOnline && !isMyOnlineTurn()) return;
+    if (isCorrect) {
+      await handleCorrectTurnMove();
+    } else {
+      await handleEliminationMove({
+        reason: 'جاسوس را اشتباه حدس زدید!',
+        correctAnswer
+      });
+    }
+  });
+
+  // ۶. الگو نوری
+  bindPatternEvents(async ({ isCorrect, correctAnswer }) => {
+    if (state.match.isOnline && !isMyOnlineTurn()) return;
+    if (isCorrect) {
+      await handleCorrectTurnMove();
+    } else {
+      await handleEliminationMove({
+        reason: 'ترتیب الگو اشتباه بود!',
+        correctAnswer
+      });
+    }
+  });
+
   document.getElementById('reactions-bar')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-reaction]');
     if (!btn) return;
     sendLiveReaction(btn.dataset.reaction);
   });
 
-  // کنترل‌های صفحه بازی و صفحه نتایج
   bindGameViewEvents({
     onPassBomb: async () => {
       if (!state.match.active || state.match.phase !== 'playing') return;
@@ -835,7 +906,7 @@ function bindAllGameplayEvents() {
         icon: '🚪',
         title: 'خروج از بازی',
         desc: state.match.isOnline
-          ? 'از اتاق آنلاین خارج می‌شوید.'
+          ? 'با خروج از بازی، از دور رقابت این دست حذف می‌شوید و بازی بقیه ادامه می‌یابد.'
           : 'مسابقه فعلی متوقف می‌شود.',
         onConfirm: async () => {
           clearMatchTimers();
@@ -901,109 +972,114 @@ function handleTelegramBackNavigation() {
 
 // ==================== نقطه شروع و راه‌اندازی کامل برنامه ====================
 async function bootstrapApp() {
-  // ۱. مقداردهی مینی‌اپ تلگرام، صدا و داده‌های ذخیره‌شده محلی
-  initTelegram();
-  setupTelegramBackButton(handleTelegramBackNavigation);
-  syncSoundButtons();
-  loadLocalLeaderboard();
-  updateLobbyScoreBadge();
+  window.__ARENA_BOOTED__ = true;
 
-  // ۲. همگام‌سازی اولیه رابط لابی
-  syncOnlineProfileInputs();
-  setLobbyPlayMode('online');
-  setLobbySelectedGame('quiz');
-  renderLocalPlayersSetup();
+  try {
+    initTelegram();
+    setupTelegramBackButton(handleTelegramBackNavigation);
+    syncSoundButtons();
+    loadLocalLeaderboard();
+    updateLobbyScoreBadge();
 
-  // ۳. اتصال رویدادهای صدا
-  document.getElementById('lobby-sound-btn')?.addEventListener('click', toggleSound);
-  document.getElementById('game-sound-btn')?.addEventListener('click', toggleSound);
+    syncOnlineProfileInputs();
+    setLobbyPlayMode('online');
+    setLobbySelectedGame('quiz');
+    renderLocalPlayersSetup();
 
-  // ۴. اتصال رویدادهای مودال‌ها، اتاق انتظار، لابی و بازی‌ها
-  bindModalEvents();
-  bindAllGameplayEvents();
+    document.getElementById('lobby-sound-btn')?.addEventListener('click', toggleSound);
+    document.getElementById('game-sound-btn')?.addEventListener('click', toggleSound);
 
-  setRoomCallbacks({
-    onRoomUpdate: handleOnlineRoomUpdate,
-    onRoomRemoved: handleOnlineRoomRemoved
-  });
+    bindModalEvents();
+    bindAllGameplayEvents();
 
-  bindRoomViewEvents({
-    onStartOnlineMatch: startOnlineMatchFlow,
-    onConfirm: openConfirmModal
-  });
-
-  bindLobbyEvents({
-    onCreateRoom: async (gameType) => {
-      try {
-        await createOnlineRoom(gameType);
-        showScreen('online_room');
-        if (state.online.roomData) {
-          renderOnlineRoomView(state.online.roomData);
-        }
-      } catch (err) {
-        showFeedbackToast('خطا در ساخت اتاق آنلاین', 'error');
-      }
-    },
-    onJoinRoom: async (code) => {
-      try {
-        await joinOnlineRoom(code);
-        showScreen('online_room');
-        if (state.online.roomData) {
-          renderOnlineRoomView(state.online.roomData);
-        }
-      } catch (err) {
-        const msgMap = {
-          ROOM_NOT_FOUND: 'اتاقی با این کد پیدا نشد!',
-          ROOM_ALREADY_STARTED: 'بازی این اتاق قبلاً شروع شده است!',
-          ROOM_FULL: 'ظرفیت اتاق تکمیل است!',
-          INVALID_CODE: 'کد اتاق معتبر نیست!'
-        };
-        showFeedbackToast(msgMap[err?.message] || 'خطا در ورود به اتاق', 'error');
-      }
-    },
-    onStartLocalGame: (gameId, activePlayers) => {
-      startLocalMatchFlow(gameId, activePlayers);
-    }
-  });
-
-  // ۵. بررسی پارامتر لینک ورود مستقیم (لینک اتاق در گروه یا لینک دعوت دوستان)
-  const payload = parseStartPayload();
-  if (payload?.type === 'invite') {
-    state.inviterInfo = payload;
-    const banner = document.getElementById('referral-banner');
-    const nameEl = document.getElementById('referral-inviter-name');
-    if (nameEl) nameEl.textContent = payload.inviterName || 'دوست';
-    if (banner) banner.classList.remove('hidden');
-  }
-
-  // نمایش لابی و حذف صفحه لودینگ اولیه بدون معطلی
-  showScreen('lobby');
-  hideSplashScreen();
-
-  // ۶. اتصال آنلاین به Firebase در پس‌زمینه و عضویت خودکار در صورت کلیک روی لینک اتاق
-  const fbOk = await initFirebase();
-  if (fbOk) {
-    subscribeOpenRooms((rooms) => {
-      renderOpenRoomsList(rooms);
+    setRoomCallbacks({
+      onRoomUpdate: handleOnlineRoomUpdate,
+      onRoomRemoved: handleOnlineRoomRemoved
     });
 
-    if (payload?.type === 'room' && payload.roomCode) {
-      try {
-        await joinOnlineRoom(payload.roomCode);
-        showScreen('online_room');
-        if (state.online.roomData) {
-          renderOnlineRoomView(state.online.roomData);
+    bindRoomViewEvents({
+      onStartOnlineMatch: startOnlineMatchFlow,
+      onConfirm: openConfirmModal
+    });
+
+    bindLobbyEvents({
+      onCreateRoom: async (gameType) => {
+        try {
+          await createOnlineRoom(gameType);
+          showScreen('online_room');
+          if (state.online.roomData) {
+            renderOnlineRoomView(state.online.roomData);
+          }
+        } catch (err) {
+          showFeedbackToast('خطا در ساخت اتاق آنلاین', 'error');
         }
-        showFeedbackToast(`وارد اتاق ${payload.roomCode} شدید!`, 'success');
-      } catch (err) {
-        const msgMap = {
-          ROOM_NOT_FOUND: 'این اتاق بسته شده یا وجود ندارد',
-          ROOM_ALREADY_STARTED: 'بازی این اتاق شروع شده است',
-          ROOM_FULL: 'ظرفیت اتاق تکمیل است'
-        };
-        showFeedbackToast(msgMap[err?.message] || 'ورود خودکار به اتاق ناموفق بود', 'warning');
+      },
+      onJoinRoom: async (code) => {
+        try {
+          await joinOnlineRoom(code);
+          showScreen('online_room');
+          if (state.online.roomData) {
+            renderOnlineRoomView(state.online.roomData);
+          }
+        } catch (err) {
+          const msgMap = {
+            ROOM_NOT_FOUND: 'اتاقی با این کد پیدا نشد!',
+            ROOM_ALREADY_STARTED: 'بازی این اتاق قبلاً شروع شده است!',
+            ROOM_FULL: 'ظرفیت اتاق تکمیل است!',
+            INVALID_CODE: 'کد اتاق معتبر نیست!'
+          };
+          showFeedbackToast(msgMap[err?.message] || 'خطا در ورود به اتاق', 'error');
+        }
+      },
+      onStartLocalGame: (gameId, activePlayers) => {
+        startLocalMatchFlow(gameId, activePlayers);
+      }
+    });
+
+    const payload = parseStartPayload();
+    if (payload?.type === 'invite') {
+      state.inviterInfo = payload;
+      const banner = document.getElementById('referral-banner');
+      const nameEl = document.getElementById('referral-inviter-name');
+      if (nameEl) nameEl.textContent = payload.inviterName || 'دوست';
+      if (banner) banner.classList.remove('hidden');
+    }
+  } catch (bootErr) {
+    console.error('Bootstrap UI error:', bootErr);
+  } finally {
+    showScreen('lobby');
+    hideSplashScreen();
+  }
+
+  // اتصال آنلاین به Firebase در پس‌زمینه
+  try {
+    const fbOk = await initFirebase();
+    if (fbOk) {
+      subscribeOpenRooms((rooms) => {
+        renderOpenRoomsList(rooms);
+      });
+
+      const payload = parseStartPayload();
+      if (payload?.type === 'room' && payload.roomCode) {
+        try {
+          await joinOnlineRoom(payload.roomCode);
+          showScreen('online_room');
+          if (state.online.roomData) {
+            renderOnlineRoomView(state.online.roomData);
+          }
+          showFeedbackToast(`وارد اتاق ${payload.roomCode} شدید!`, 'success');
+        } catch (err) {
+          const msgMap = {
+            ROOM_NOT_FOUND: 'این اتاق بسته شده یا وجود ندارد',
+            ROOM_ALREADY_STARTED: 'بازی این اتاق شروع شده است',
+            ROOM_FULL: 'ظرفیت اتاق تکمیل است'
+          };
+          showFeedbackToast(msgMap[err?.message] || 'ورود خودکار به اتاق ناموفق بود', 'warning');
+        }
       }
     }
+  } catch (fbErr) {
+    console.error('Firebase init error:', fbErr);
   }
 }
 

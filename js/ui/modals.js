@@ -1,4 +1,4 @@
-// ==================== مدیریت مودال‌های سبک: قوانین، دعوت دوستان، جدول امتیازات و تایید عملیات ====================
+// ==================== مدیریت مودال‌های سبک: قوانین، دعوت دوستان، جدول امتیازات (۶ بازی + ۰ امتیاز) و تایید عملیات ====================
 import {
   getBotConfig,
   saveBotConfig,
@@ -92,12 +92,11 @@ export function closeInviteModal() {
   document.getElementById('invite-modal')?.classList.add('hidden');
 }
 
-// ==================== ۴. مودال جدول امتیازات ====================
+// ==================== ۴. مودال جدول امتیازات (نمایش شفاف عدد ۰ برای بدون امتیازها) ====================
 export function renderLeaderboardModal() {
   const scope = state.leaderboard.scope || 'global';
   const filter = state.leaderboard.filter || 'all';
 
-  // بروزرسانی ظاهر تب‌های اسکوپ
   document.querySelectorAll('.lb-scope-btn').forEach((btn) => {
     const active = btn.dataset.scope === scope;
     btn.className = active
@@ -105,7 +104,6 @@ export function renderLeaderboardModal() {
       : 'lb-scope-btn py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
   });
 
-  // بروزرسانی ظاهر فیلترهای ۴ بازی
   document.querySelectorAll('.lb-filter-btn').forEach((btn) => {
     const active = btn.dataset.filter === filter;
     btn.className = active
@@ -118,7 +116,7 @@ export function renderLeaderboardModal() {
   const listEl = document.getElementById('lb-list');
   const myCardEl = document.getElementById('lb-my-card');
 
-  // رندر سکوی ۳ نفر برتر (نفر دوم راست، نفر اول وسط و بلندتر، نفر سوم چپ)
+  // رندر سکوی ۳ نفر برتر
   if (podiumEl) {
     const slots = [
       { rank: 2, item: entries[1], medal: '🥈', height: 'h-20', border: 'border-slate-500/40 bg-slate-900/90', badge: 'text-slate-300' },
@@ -130,13 +128,14 @@ export function renderLeaderboardModal() {
       .map((s) => {
         if (!s.item) {
           return `
-            <div class="${s.height} rounded-2xl border border-slate-800/70 bg-slate-950/50 p-2 flex flex-col items-center justify-center text-slate-600 text-xs font-bold">
+            <div class="${s.height} rounded-2xl border border-slate-800/70 bg-slate-950/50 p-2 flex flex-col items-center justify-center text-slate-500 text-xs font-bold">
               <span>${s.medal}</span>
-              <span class="text-[10px] mt-0.5">—</span>
+              <span class="text-[10px] mt-0.5">۰</span>
             </div>
           `;
         }
 
+        const scoreVal = Math.max(0, Number(s.item.displayScore || 0));
         return `
           <div class="${s.height} rounded-2xl border ${s.border} p-2 flex flex-col items-center justify-between text-center">
             <div class="flex items-center gap-1">
@@ -144,7 +143,7 @@ export function renderLeaderboardModal() {
               <span class="text-base">${escapeHtml(s.item.avatar || '🦁')}</span>
             </div>
             <div class="w-full text-[11px] font-black text-white truncate">${escapeHtml(s.item.name || 'بازیکن')}</div>
-            <div class="text-[10px] font-black ${s.badge}">${toPersianDigits(s.item.displayScore)}</div>
+            <div class="text-[10px] font-black ${s.badge}">${toPersianDigits(scoreVal)}</div>
           </div>
         `;
       })
@@ -156,7 +155,7 @@ export function renderLeaderboardModal() {
     if (entries.length === 0) {
       listEl.innerHTML = `
         <div class="text-center py-8 text-xs font-bold text-slate-500">
-          هنوز امتیازی ثبت نشده است
+          هنوز بازیکنی در این بخش ثبت نشده است
         </div>
       `;
     } else if (entries.length <= 3) {
@@ -167,6 +166,7 @@ export function renderLeaderboardModal() {
         .map((item, idx) => {
           const rank = idx + 4;
           const isMe = item.uid === state.myUid;
+          const scoreVal = Math.max(0, Number(item.displayScore || 0));
           const rowCls = isMe
             ? 'border-cyan-400/45 bg-cyan-500/10'
             : 'border-slate-800/90 bg-slate-950/80';
@@ -178,7 +178,7 @@ export function renderLeaderboardModal() {
                 <span class="text-base shrink-0">${escapeHtml(item.avatar || '🦁')}</span>
                 <span class="text-xs font-black text-white truncate">${escapeHtml(item.name || 'بازیکن')}</span>
               </div>
-              <span class="text-xs font-black text-amber-300 shrink-0">${toPersianDigits(item.displayScore)}</span>
+              <span class="text-xs font-black ${scoreVal > 0 ? 'text-amber-300' : 'text-slate-400'} shrink-0">${toPersianDigits(scoreVal)}</span>
             </div>
           `;
         })
@@ -186,11 +186,12 @@ export function renderLeaderboardModal() {
     }
   }
 
-  // کارت رتبه و امتیاز کاربر فعلی پایین جدول
+  // کارت رتبه و امتیاز کاربر فعلی پایین جدول (نمایش دقیق ۰ در صورت نداشتن امتیاز)
   if (myCardEl) {
     const myIndex = entries.findIndex((item) => item.uid === state.myUid);
     const myRankText = myIndex >= 0 ? `#${toPersianDigits(myIndex + 1)}` : '—';
-    const myScore = myIndex >= 0 ? entries[myIndex].displayScore : (filter === 'all' ? getMyTotalScore() : 0);
+    const rawMyScore = myIndex >= 0 ? entries[myIndex].displayScore : (filter === 'all' ? getMyTotalScore() : 0);
+    const myScore = Math.max(0, Number(rawMyScore || 0));
 
     myCardEl.innerHTML = `
       <div class="flex items-center justify-between gap-2">
@@ -219,7 +220,6 @@ export function closeLeaderboardModal() {
 
 // ==================== اتصال رویدادهای تمام مودال‌ها ====================
 export function bindModalEvents() {
-  // قوانین
   document.getElementById('open-rules-btn')?.addEventListener('click', () => {
     sfx.click();
     haptic('light');
@@ -231,7 +231,6 @@ export function bindModalEvents() {
     closeRulesModal();
   });
 
-  // دعوت دوستان
   document.getElementById('open-invite-btn')?.addEventListener('click', () => {
     sfx.click();
     haptic('light');
@@ -263,7 +262,6 @@ export function bindModalEvents() {
     showFeedbackToast('تنظیمات ربات ذخیره شد', 'success');
   });
 
-  // جدول امتیازات
   document.getElementById('open-leaderboard-btn')?.addEventListener('click', () => {
     sfx.click();
     haptic('light');
@@ -289,7 +287,6 @@ export function bindModalEvents() {
     });
   });
 
-  // دکمه پاکسازی آمار محلی در جدول امتیازات
   document.getElementById('open-reset-confirm-btn')?.addEventListener('click', () => {
     sfx.click();
     haptic('warning');
@@ -306,7 +303,6 @@ export function bindModalEvents() {
     });
   });
 
-  // دکمه‌های مودال تایید عمومی
   document.getElementById('confirm-modal-cancel')?.addEventListener('click', () => {
     sfx.click();
     closeConfirmModal();
@@ -321,7 +317,6 @@ export function bindModalEvents() {
     }
   });
 
-  // بستن مودال‌ها با لمس پس‌زمینه تیره اطراف کارت
   ['rules-modal', 'invite-modal', 'leaderboard-modal', 'confirm-modal'].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;

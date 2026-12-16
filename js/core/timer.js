@@ -1,159 +1,149 @@
-// ==================== مدیریت تایمر ۳۰ ثانیه‌ای بمب، +۳ ثانیه زیر ۵ ثانیه و شمارش معکوس‌ها ====================
+// ==================== مدیریت تایمر بمب، همگام‌سازی ساعت سرور، قانون ۳ ثانیه و شمارش معکوس‌ها ====================
 import {
-  ROUND_DURATION,
-  DANGER_THRESHOLD,
-  LOW_TIME_THRESHOLD,
-  LOW_TIME_BONUS,
+  ROUND_BOMB_SECONDS,
+  BOMB_LOW_THRESHOLD_SEC,
+  BOMB_MIN_TURN_SEC,
   START_COUNTDOWN_SEC,
-  ROUND_END_WAIT_SEC,
-  VICTORY_WAIT_SEC,
-  toPersianDigits
+  ROUND_END_COUNTDOWN_SEC,
+  VICTORY_COUNTDOWN_SEC
 } from '../config.js';
 import { state } from '../state.js';
 import { sfx } from '../audio.js';
 import { haptic } from '../telegram.js';
 
-// ==================== زمان همگام‌شده با سرور (رفع اختلاف ساعت گوشی‌ها) ====================
+let lastTickSecond = null;
+
+// زمان فعلی همگام‌شده با سرور Firebase (رفع اختلاف ساعت بین گوشی‌های مختلف)
 export function getSyncedNow() {
-  if (state.match.isOnline) {
-    return Date.now() + (Number(state.fb.serverTimeOffsetMs) || 0);
-  }
-  return Date.now();
+  return Date.now() + Number(state.fb.serverTimeOffsetMs || 0);
 }
 
-export function getRemainingMs(endsAt = state.match.roundEndsAt) {
-  return Math.max(0, Number(endsAt || 0) - getSyncedNow());
+// محاسبه میلی‌ثانیه باقی‌مانده تا پایان تایمر
+export function getRemainingMs(endsAt) {
+  if (!endsAt) return 0;
+  return Math.max(0, Number(endsAt) - getSyncedNow());
 }
 
-export function getRemainingSec(endsAt = state.match.roundEndsAt) {
-  return Math.ceil(getRemainingMs(endsAt) / 1000);
-}
-
-// ==================== محاسبه تایمر هنگام تغییر نوبت (+۳ ثانیه اگر زیر ۵ ثانیه باشد) ====================
-export function computeNextTurnTimer(currentEndsAt = state.match.roundEndsAt) {
+// اگر هنگام تغییر نوبت کمتر از ۳ ثانیه مانده باشد، زمان نفر بعدی به ۳ ثانیه افزایش می‌یابد
+export function computeTurnEndsAtWithMinRule(currentEndsAt) {
   const now = getSyncedNow();
   const remMs = Math.max(0, Number(currentEndsAt || 0) - now);
-  const remSecExact = remMs / 1000;
-
-  if (remSecExact > 0 && remSecExact < LOW_TIME_THRESHOLD) {
-    const newEndsAt = Math.min(
-      now + ROUND_DURATION * 1000,
-      Number(currentEndsAt) + LOW_TIME_BONUS * 1000
-    );
+  if (remMs > 0 && remMs < BOMB_LOW_THRESHOLD_SEC * 1000) {
     return {
-      roundEndsAt: newEndsAt,
+      roundEndsAt: now + BOMB_MIN_TURN_SEC * 1000,
       bonusApplied: true
     };
   }
-
   return {
     roundEndsAt: Number(currentEndsAt),
     bonusApplied: false
   };
 }
 
-// نمایش نشان +۳ ثانیه روی کارت تایمر
+// نمایش نشان موقت «۳s» روی کارت تایمر هنگام تنظیم مجدد زمان روی ۳ ثانیه
 export function showBonusTimeEffect() {
-  sfx.bonus();
-  haptic('warning');
-
   const badge = document.getElementById('bonus-time-badge');
-  if (!badge) return;
-
-  badge.textContent = `+${toPersianDigits(LOW_TIME_BONUS)}`;
-  badge.classList.remove('hidden', 'animate-bonus');
-  void badge.offsetWidth; // ریست انیمیشن CSS
-  badge.classList.add('animate-bonus');
-
+  const card = document.getElementById('bomb-timer-card');
+  if (badge) {
+    badge.textContent = '۳s';
+    badge.classList.remove('hidden');
+    badge.classList.remove('animate-pop');
+    void badge.offsetWidth;
+    badge.classList.add('animate-pop');
+  }
+  if (card) {
+    card.classList.add('border-emerald-400');
+  }
   setTimeout(() => {
-    badge.classList.add('hidden');
-  }, 950);
+    if (badge) badge.classList.add('hidden');
+    if (card) card.classList.remove('border-emerald-400');
+  }, 1150);
 }
 
-// ==================== بروزرسانی بصری نوار و عدد تایمر بمب ====================
+// بروزرسانی گرافیکی نوار و عدد تایمر ۳۰ ثانیه‌ای
 export function renderBombTimerUI(remainingMs) {
-  const sec = Math.max(0, Math.ceil(remainingMs / 1000));
-  const pct = Math.max(0, Math.min(100, (remainingMs / (ROUND_DURATION * 1000)) * 100));
-  const isDanger = sec > 0 && sec <= DANGER_THRESHOLD;
+  const totalMs = ROUND_BOMB_SECONDS * 1000;
+  const clampedMs = Math.max(0, Math.min(totalMs, remainingMs));
+  const ceilSec = Math.ceil(clampedMs / 1000);
+  const pct = (clampedMs / totalMs) * 100;
 
   const timerText = document.getElementById('timer-text');
   const progressBar = document.getElementById('timer-progress-bar');
-  const timerCard = document.getElementById('bomb-timer-card');
   const bombIcon = document.getElementById('bomb-icon');
   const dangerOverlay = document.getElementById('danger-edge-overlay');
 
   if (timerText) {
-    timerText.textContent = toPersianDigits(String(sec).padStart(2, '0'));
-    timerText.className = isDanger
-      ? 'text-2xl font-black tabular-nums text-rose-400 leading-none animate-pulse'
-      : 'text-2xl font-black tabular-nums text-emerald-400 leading-none';
+    timerText.textContent = String(ceilSec);
+    if (ceilSec <= BOMB_LOW_THRESHOLD_SEC) {
+      timerText.className = 'text-2xl font-black tabular-nums text-rose-400 leading-none';
+    } else if (ceilSec <= 10) {
+      timerText.className = 'text-2xl font-black tabular-nums text-amber-400 leading-none';
+    } else {
+      timerText.className = 'text-2xl font-black tabular-nums text-emerald-400 leading-none';
+    }
   }
 
   if (progressBar) {
-    progressBar.style.width = `${pct}%`;
-    progressBar.className = isDanger
-      ? 'h-full bg-gradient-to-l from-rose-500 to-amber-500 transition-all duration-150'
-      : 'h-full bg-gradient-to-l from-emerald-400 to-cyan-400 transition-all duration-150';
+    progressBar.style.width = `${pct.toFixed(1)}%`;
+    if (ceilSec <= BOMB_LOW_THRESHOLD_SEC) {
+      progressBar.className = 'h-full bg-rose-500 transition-all duration-150';
+    } else if (ceilSec <= 10) {
+      progressBar.className = 'h-full bg-gradient-to-l from-amber-400 to-rose-500 transition-all duration-150';
+    } else {
+      progressBar.className = 'h-full bg-gradient-to-l from-emerald-400 to-cyan-400 transition-all duration-150';
+    }
   }
 
-  if (timerCard) {
-    timerCard.classList.toggle('bomb-urgent', isDanger);
-  }
+  const isCritical = ceilSec > 0 && ceilSec <= BOMB_LOW_THRESHOLD_SEC;
+  const isDanger = ceilSec > 0 && ceilSec <= 10;
 
   if (bombIcon) {
-    bombIcon.textContent = isDanger ? '🧨' : '💣';
+    bombIcon.classList.toggle('bomb-urgent', isCritical);
   }
-
   if (dangerOverlay) {
     dangerOverlay.classList.toggle('hidden', !isDanger);
   }
 }
 
+// توقف تایمر بمب
 export function stopBombTimer() {
-  if (state.timers.tickInterval) {
-    clearInterval(state.timers.tickInterval);
-    state.timers.tickInterval = null;
+  if (state.timers.bombInterval) {
+    clearInterval(state.timers.bombInterval);
+    state.timers.bombInterval = null;
   }
+  lastTickSecond = null;
   const dangerOverlay = document.getElementById('danger-edge-overlay');
-  const timerCard = document.getElementById('bomb-timer-card');
+  const bombIcon = document.getElementById('bomb-icon');
   if (dangerOverlay) dangerOverlay.classList.add('hidden');
-  if (timerCard) timerCard.classList.remove('bomb-urgent');
+  if (bombIcon) bombIcon.classList.remove('bomb-urgent');
 }
 
-// ==================== حلقه اصلی تایمر ۳۰ ثانیه‌ای راند ====================
-export function startRoundBombTimer({ onExpire, onTick } = {}) {
+// شروع حلقه تایمر ۳۰ ثانیه‌ای برای راند فعال
+export function startRoundBombTimer({ onExpire } = {}) {
   stopBombTimer();
 
-  let lastAnnouncedSec = null;
-  let expiredHandled = false;
-
-  const step = () => {
+  const tick = () => {
     if (!state.match.active || state.match.phase !== 'playing') {
       stopBombTimer();
       return;
     }
 
     const remMs = getRemainingMs(state.match.roundEndsAt);
-    const sec = Math.max(0, Math.ceil(remMs / 1000));
-    state.match.remainingSec = sec;
-
+    const ceilSec = Math.ceil(remMs / 1000);
     renderBombTimerUI(remMs);
 
-    if (sec !== lastAnnouncedSec) {
-      lastAnnouncedSec = sec;
-      if (sec > 0 && sec <= DANGER_THRESHOLD) {
+    if (ceilSec !== lastTickSecond && ceilSec > 0) {
+      lastTickSecond = ceilSec;
+      if (ceilSec <= BOMB_LOW_THRESHOLD_SEC) {
         sfx.tick(true);
-        haptic('light');
-      } else if (sec > DANGER_THRESHOLD && sec % 5 === 0) {
+        haptic('medium');
+      } else if (ceilSec <= 10) {
         sfx.tick(false);
-      }
-      if (typeof onTick === 'function') {
-        onTick(sec, remMs);
+        haptic('light');
       }
     }
 
-    if (remMs <= 0 && !expiredHandled) {
-      expiredHandled = true;
+    if (remMs <= 0) {
       stopBombTimer();
       if (typeof onExpire === 'function') {
         onExpire();
@@ -161,11 +151,11 @@ export function startRoundBombTimer({ onExpire, onTick } = {}) {
     }
   };
 
-  step();
-  state.timers.tickInterval = setInterval(step, 120);
+  tick();
+  state.timers.bombInterval = setInterval(tick, 120);
 }
 
-// ==================== مدیریت شمارش معکوس‌های خودکار (۴ ثانیه، ۶ ثانیه، ۲۰ ثانیه) ====================
+// ==================== مدیریت شمارش معکوس‌های خودکار (۴ث شروع، ۶ث بین راند، ۲۰ث نتایج بی‌صدا) ====================
 export function stopOverlayCountdown() {
   if (state.timers.overlayInterval) {
     clearInterval(state.timers.overlayInterval);
@@ -173,43 +163,31 @@ export function stopOverlayCountdown() {
   }
 }
 
-export function startAutoCountdown({
-  durationSec,
-  endsAt = null,
-  playSound = false,
-  onTick,
-  onComplete
-}) {
+export function startAutoCountdown({ endsAt, fallbackSeconds, silent = false, onTick, onComplete }) {
   stopOverlayCountdown();
 
-  const targetEndsAt = endsAt ? Number(endsAt) : getSyncedNow() + durationSec * 1000;
-  state.match.countdownEndsAt = targetEndsAt;
-
-  let lastSec = null;
+  const targetEndsAt = Number(endsAt) || (getSyncedNow() + Number(fallbackSeconds || 4) * 1000);
+  let lastShownSec = null;
   let completed = false;
 
   const step = () => {
-    const remMs = Math.max(0, targetEndsAt - getSyncedNow());
-    const sec = Math.max(0, Math.ceil(remMs / 1000));
+    const remMs = getRemainingMs(targetEndsAt);
+    const ceilSec = Math.max(0, Math.ceil(remMs / 1000));
 
-    if (sec !== lastSec) {
-      lastSec = sec;
-      if (playSound && sec > 0) {
-        sfx.countdown(false);
-        haptic('light');
-      }
+    if (ceilSec !== lastShownSec) {
+      lastShownSec = ceilSec;
       if (typeof onTick === 'function') {
-        onTick(sec);
+        onTick(ceilSec);
+      }
+      if (ceilSec > 0 && !silent) {
+        sfx.countdown(ceilSec);
+        haptic('light');
       }
     }
 
     if (remMs <= 0 && !completed) {
       completed = true;
       stopOverlayCountdown();
-      if (playSound) {
-        sfx.countdown(true);
-        haptic('medium');
-      }
       if (typeof onComplete === 'function') {
         onComplete();
       }
@@ -217,37 +195,35 @@ export function startAutoCountdown({
   };
 
   step();
-  state.timers.overlayInterval = setInterval(step, 150);
+  state.timers.overlayInterval = setInterval(step, 120);
 }
 
-// ۱. شمارش معکوس ۴ ثانیه‌ای شروع بازی
-export function runStartCountdown({ endsAt = null, onTick, onComplete } = {}) {
+export function runStartCountdown({ endsAt, onTick, onComplete }) {
   startAutoCountdown({
-    durationSec: START_COUNTDOWN_SEC,
     endsAt,
-    playSound: true,
+    fallbackSeconds: START_COUNTDOWN_SEC,
+    silent: false,
     onTick,
     onComplete
   });
 }
 
-// ۲. شمارش معکوس ۶ ثانیه‌ای خودکار بین راندها
-export function runRoundEndCountdown({ endsAt = null, onTick, onComplete } = {}) {
+export function runRoundEndCountdown({ endsAt, onTick, onComplete }) {
   startAutoCountdown({
-    durationSec: ROUND_END_WAIT_SEC,
     endsAt,
-    playSound: false,
+    fallbackSeconds: ROUND_END_COUNTDOWN_SEC,
+    silent: false,
     onTick,
     onComplete
   });
 }
 
-// ۳. شمارش معکوس ۲۰ ثانیه‌ای بازگشت خودکار از صفحه قهرمانی به اتاق
-export function runVictoryCountdown({ endsAt = null, onTick, onComplete } = {}) {
+// شمارش معکوس ۲۰ ثانیه‌ای پایان بازی کاملاً بی‌صدا (silent: true)
+export function runVictoryCountdown({ endsAt, onTick, onComplete }) {
   startAutoCountdown({
-    durationSec: VICTORY_WAIT_SEC,
     endsAt,
-    playSound: false,
+    fallbackSeconds: VICTORY_COUNTDOWN_SEC,
+    silent: true,
     onTick,
     onComplete
   });

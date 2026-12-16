@@ -1,24 +1,25 @@
-// ==================== منطق بازی کوییز بقا (لود تنبل ۵۰۰ سوال سطح متوسط + ۴ گزینه) ====================
+// ==================== منطق بازی کوییز بقا (توزیع متوازن بین تمام موضوعات + ۴ گزینه بدون تکرار) ====================
 import { GAME_MODES, toPersianDigits, escapeHtml } from '../config.js';
 import { state } from '../state.js';
-import { shuffleArray } from '../core/roundManager.js';
+import { shuffleArray } from '../core/RoundManager.js';
 import { sfx } from '../audio.js';
 import { haptic } from '../telegram.js';
 
 // سوالات پشتیبان اضطراری (فقط در صورت قطع شبکه هنگام دریافت فایل‌های JSON)
 const FALLBACK_QUESTIONS = [
-  { c: '🌍 جغرافیا', q: 'بلندترین قله ایران کدام است؟', o: ['دماوند', 'علم‌کوه', 'سبلان', 'دنا'], a: 0 },
-  { c: '🧪 علوم', q: 'نماد شیمیایی عنصر طلا چیست؟', o: ['Au', 'Ag', 'Fe', 'Pt'], a: 0 },
-  { c: '🌌 نجوم', q: 'بزرگ‌ترین سیاره منظومه شمسی کدام است؟', o: ['مشتری', 'زحل', 'مریخ', 'نپتون'], a: 0 },
+  { c: '🌍 جغرافیا و ایران', q: 'بلندترین قله ایران کدام است؟', o: ['دماوند', 'علم‌کوه', 'سبلان', 'دنا'], a: 0 },
+  { c: '🧪 علوم و فیزیک', q: 'نماد شیمیایی عنصر طلا چیست؟', o: ['Au', 'Ag', 'Fe', 'Pt'], a: 0 },
+  { c: '🌌 نجوم و فضا', q: 'بزرگ‌ترین سیاره منظومه شمسی کدام است؟', o: ['مشتری', 'زحل', 'مریخ', 'نپتون'], a: 0 },
   { c: '🏛️ تاریخ', q: 'تخت جمشید به دستور کدام پادشاه هخامنشی ساخته شد؟', o: ['داریوش بزرگ', 'کوروش بزرگ', 'خشایارشا', 'کمبوجیه'], a: 0 },
-  { c: '🧬 زیست', q: 'بزرگ‌ترین جانور زنده کره زمین کدام است؟', o: ['نهنگ آبی', 'فیل آفریقایی', 'کوسه نهنگ', 'زرافه'], a: 0 },
-  { c: '📖 ادبیات', q: 'کتاب گلستان و بوستان اثر کدام شاعر است؟', o: ['سعدی شیرازی', 'حافظ شیرازی', 'فردوسی', 'مولوی'], a: 0 },
-  { c: '⚽ ورزش', q: 'کدام کشور بیشترین قهرمانی جام جهانی فوتبال را دارد؟', o: ['برزیل', 'آلمان', 'ایتالیا', 'آرژانتین'], a: 0 },
-  { c: '💻 فناوری', q: 'بنیان‌گذار تلگرام چه کسی است؟', o: ['پاول دورف', 'مارک زاکربرگ', 'ایلان ماسک', 'جک دورسی'], a: 0 }
+  { c: '🧬 زیست و طبیعت', q: 'بزرگ‌ترین جانور زنده کره زمین کدام است؟', o: ['نهنگ آبی', 'فیل آفریقایی', 'کوسه نهنگ', 'زرافه'], a: 0 },
+  { c: '📖 ادبیات و هنر', q: 'کتاب گلستان و بوستان اثر کدام شاعر است؟', o: ['سعدی شیرازی', 'حافظ شیرازی', 'فردوسی', 'مولوی'], a: 0 },
+  { c: '🎬 سینما و موسیقی', q: 'کدام فیلم ایرانی اولین جایزه اسکار را کسب کرد؟', o: ['جدایی نادر از سیمین', 'فروشنده', 'بچه‌های آسمان', 'طعم گیلاس'], a: 0 },
+  { c: '💡 اطلاعات عمومی', q: 'گران‌ترین ادویه جهان که به «طلای سرخ» معروف است چیست؟', o: ['زعفران', 'هل', 'وانیل', 'دارچین'], a: 0 }
 ];
 
 let quizAnswerCallback = null;
-let partLoadOrder = [];
+let loadAllPromise = null;
+let lastPickedCategory = '';
 
 // نرمال‌سازی ساختار سوال (پشتیبانی از فرمت آرایه فشرده و آبجکت)
 function normalizeQuestionItem(raw, globalIdx) {
@@ -28,7 +29,7 @@ function normalizeQuestionItem(raw, globalIdx) {
   if (Array.isArray(raw) && raw.length >= 6) {
     return {
       idx: globalIdx,
-      category: String(raw[0] || '🧠 عمومی'),
+      category: String(raw[0] || '💡 اطلاعات عمومی'),
       question: String(raw[1] || ''),
       correctText: String(raw[2] || ''),
       allOptions: [String(raw[2]), String(raw[3]), String(raw[4]), String(raw[5])]
@@ -40,7 +41,7 @@ function normalizeQuestionItem(raw, globalIdx) {
     const correctIdx = Math.max(0, Math.min(3, Number(raw.a || 0)));
     return {
       idx: globalIdx,
-      category: String(raw.c || '🧠 عمومی'),
+      category: String(raw.c || '💡 اطلاعات عمومی'),
       question: String(raw.q || ''),
       correctText: String(raw.o[correctIdx]),
       allOptions: raw.o.slice(0, 4).map(String)
@@ -50,76 +51,93 @@ function normalizeQuestionItem(raw, globalIdx) {
   return null;
 }
 
-// ==================== لود تنبل (Lazy Load) بسته‌های ۱۰۰ سوالی ====================
-async function loadNextQuizPart() {
-  const totalParts = GAME_MODES.quiz.totalParts || 5;
+// ==================== بارگذاری همزمان تمام ۵ بسته سوال برای پوشش کامل همه موضوعات ====================
+async function loadAllQuizParts() {
+  if (loadAllPromise) return loadAllPromise;
 
-  if (partLoadOrder.length === 0) {
-    partLoadOrder = shuffleArray([1, 2, 3, 4, 5].slice(0, totalParts));
-  }
+  loadAllPromise = (async () => {
+    const totalParts = GAME_MODES.quiz.totalParts || 5;
+    const partNumbers = Array.from({ length: totalParts }, (_, i) => i + 1);
 
-  const nextPart = partLoadOrder.find((p) => !state.dataCache.quizLoadedParts[p]);
-  if (!nextPart) return false;
+    const results = await Promise.allSettled(
+      partNumbers.map(async (partNum) => {
+        if (state.dataCache.quizLoadedParts[partNum]) return [];
+        const res = await fetch(`./data/quiz/part${partNum}.json`, { cache: 'default' });
+        if (!res.ok) throw new Error(`HTTP_${res.status}`);
+        const rawList = await res.json();
+        if (!Array.isArray(rawList)) throw new Error('INVALID_QUIZ_JSON');
+        state.dataCache.quizLoadedParts[partNum] = true;
+        return rawList;
+      })
+    );
 
-  state.dataCache.quizLoadedParts[nextPart] = true;
-
-  try {
-    const res = await fetch(`./data/quiz/part${nextPart}.json`, { cache: 'default' });
-    if (!res.ok) throw new Error(`HTTP_${res.status}`);
-
-    const rawList = await res.json();
-    if (!Array.isArray(rawList)) throw new Error('INVALID_QUIZ_JSON');
-
-    let startIdx = state.dataCache.quizBank.length;
-    rawList.forEach((item) => {
-      const normalized = normalizeQuestionItem(item, startIdx);
-      if (normalized) {
-        state.dataCache.quizBank.push(normalized);
-        startIdx++;
+    let nextIdx = state.dataCache.quizBank.length;
+    results.forEach((result) => {
+      if (result.status === 'fulfilled' && Array.isArray(result.value)) {
+        result.value.forEach((item) => {
+          const norm = normalizeQuestionItem(item, nextIdx);
+          if (norm) {
+            state.dataCache.quizBank.push(norm);
+            nextIdx++;
+          }
+        });
       }
     });
 
-    return true;
-  } catch (err) {
-    state.dataCache.quizLoadedParts[nextPart] = false;
-    return false;
-  }
-}
-
-export async function ensureQuizDataLoaded(usedIndices = []) {
-  // اگر هنوز هیچ بسته‌ای لود نشده، اولین بسته ۱۰۰ سوالی تصادفی را لود کن
-  if (state.dataCache.quizBank.length === 0) {
-    const loaded = await loadNextQuizPart();
-    if (!loaded && state.dataCache.quizBank.length === 0) {
+    if (state.dataCache.quizBank.length === 0) {
       FALLBACK_QUESTIONS.forEach((item, i) => {
         const norm = normalizeQuestionItem(item, i);
         if (norm) state.dataCache.quizBank.push(norm);
       });
     }
-  }
 
-  // اگر کمتر از ۱۵ سوال استفاده‌نشده باقی مانده بود، بسته بعدی را در پس‌زمینه لود کن
-  const remainingCount = state.dataCache.quizBank.length - usedIndices.length;
-  if (remainingCount < 15) {
-    await loadNextQuizPart();
-  }
+    loadAllPromise = null;
+    return true;
+  })();
+
+  return loadAllPromise;
 }
 
-// ==================== ساخت چالش جدید کوییز (۴ گزینه‌ای بدون تکرار) ====================
+export async function ensureQuizDataLoaded() {
+  const totalParts = GAME_MODES.quiz.totalParts || 5;
+  const loadedCount = Object.values(state.dataCache.quizLoadedParts).filter(Boolean).length;
+  if (state.dataCache.quizBank.length > 0 && loadedCount >= totalParts) {
+    return;
+  }
+  await loadAllQuizParts();
+}
+
+// ==================== انتخاب متوازن سوال از بین تمام موضوعات بدون تکرار ====================
 export async function createQuizChallenge(usedIndices = []) {
-  await ensureQuizDataLoaded(usedIndices);
+  await ensureQuizDataLoaded();
 
   const bank = state.dataCache.quizBank;
   const usedSet = new Set(usedIndices);
 
   let available = bank.filter((q) => !usedSet.has(q.idx));
   if (available.length === 0) {
-    // اگر کل ۵۰۰ سوال در یک مسابقه طولانی تمام شد، چرخه را ریست کن
     usedIndices.length = 0;
     available = bank;
   }
 
-  const picked = available[Math.floor(Math.random() * available.length)];
+  // انتخاب ابتدا از بین دسته‌بندی‌های متنوع تا سوالات فقط از یک موضوع نیایند
+  const categoriesMap = new Map();
+  available.forEach((q) => {
+    const cat = q.category || 'عمومی';
+    if (!categoriesMap.has(cat)) categoriesMap.set(cat, []);
+    categoriesMap.get(cat).push(q);
+  });
+
+  const allCategories = Array.from(categoriesMap.keys());
+  const otherCategories = allCategories.filter((c) => c !== lastPickedCategory);
+  const candidateCategories = otherCategories.length > 0 ? otherCategories : allCategories;
+
+  const chosenCategory =
+    candidateCategories[Math.floor(Math.random() * candidateCategories.length)];
+  lastPickedCategory = chosenCategory;
+
+  const pool = categoriesMap.get(chosenCategory) || available;
+  const picked = pool[Math.floor(Math.random() * pool.length)];
   usedIndices.push(picked.idx);
 
   // درهم‌سازی ترتیب ۴ گزینه برای نمایش یکسان روی تمام گوشی‌های اتاق
@@ -145,7 +163,7 @@ export function renderQuizChallenge(challenge, { locked = false, selectedIndex =
   const questionEl = document.getElementById('quiz-question-text');
   const gridEl = document.getElementById('quiz-options-grid');
 
-  if (badgeEl) badgeEl.textContent = challenge.category || '🧠 عمومی';
+  if (badgeEl) badgeEl.textContent = challenge.category || '💡 اطلاعات عمومی';
   if (questionEl) questionEl.textContent = challenge.question || '';
   if (!gridEl) return;
 
@@ -210,7 +228,6 @@ export function bindQuizEvents(onAnswerSubmit) {
 
     const isCorrect = chosenIdx === challenge.correctIndex;
 
-    // نمایش فوری نتیجه روی دکمه‌ها
     renderQuizChallenge(challenge, {
       locked: true,
       selectedIndex: chosenIdx,
@@ -239,7 +256,6 @@ export function bindQuizEvents(onAnswerSubmit) {
 export function pickQuizBotAnswer(challenge) {
   if (!challenge || !Array.isArray(challenge.options)) return 0;
 
-  // ربات با احتمال ۷۴٪ پاسخ درست و ۲۶٪ گزینه غلط تصادفی انتخاب می‌کند
   const hit = Math.random() < 0.74;
   if (hit) {
     return challenge.correctIndex;

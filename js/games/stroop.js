@@ -5,7 +5,7 @@ import {
   escapeHtml
 } from '../config.js';
 import { state } from '../state.js';
-import { shuffleArray } from '../core/roundManager.js';
+import { shuffleArray } from '../core/RoundManager.js';
 import { sfx } from '../audio.js';
 import { haptic } from '../telegram.js';
 

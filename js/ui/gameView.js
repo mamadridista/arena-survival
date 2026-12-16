@@ -23,6 +23,8 @@ import { renderQuizChallenge } from '../games/quiz.js';
 import { renderWordsChallenge } from '../games/words.js';
 import { renderMathChallenge } from '../games/math.js';
 import { renderStroopChallenge } from '../games/stroop.js';
+import { renderSpyChallenge } from '../games/spy.js';
+import { renderPatternChallenge } from '../games/pattern.js';
 import { syncReactionsBarVisibility } from '../online/reactions.js';
 import { sfx } from '../audio.js';
 import { haptic, shareResultToTelegram } from '../telegram.js';
@@ -46,7 +48,6 @@ export function renderGameHUD() {
   const currentPlayer = getCurrentTurnPlayer();
   const alivePlayers = getAlivePlayers();
 
-  // نشان شماره راند و نام بازی
   const roundBadge = document.getElementById('round-badge');
   if (roundBadge) {
     roundBadge.textContent = `راند ${toPersianDigits(match.round || 1)}`;
@@ -57,7 +58,6 @@ export function renderGameHUD() {
     gamePill.textContent = `${gameMeta.icon} ${gameMeta.name}`;
   }
 
-  // رندر نوار ترتیب نوبت بازیکنان در این راند (بر اساس turnOrder تصادفی)
   const statusBar = document.getElementById('players-status-bar');
   if (statusBar) {
     const orderedAlive = [];
@@ -84,11 +84,12 @@ export function renderGameHUD() {
       .map((p) => {
         const isCurrent = currentPlayer && p.id === currentPlayer.id;
         const chipCls = isCurrent
-          ? 'border-cyan-400 bg-cyan-500/20 text-white active-player-ring scale-[1.03]'
+          ? 'border-emerald-400 bg-emerald-500/20 text-white active-player-ring scale-[1.04]'
           : 'border-slate-800 bg-slate-900/90 text-slate-300';
 
         return `
           <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border ${chipCls} shrink-0 transition-all">
+            ${isCurrent ? '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>' : ''}
             <span class="text-base leading-none">${escapeHtml(p.avatar)}</span>
             <span class="text-[11px] font-black max-w-[72px] truncate">${escapeHtml(p.name)}</span>
           </div>
@@ -110,7 +111,7 @@ export function renderGameHUD() {
     statusBar.innerHTML = aliveHtml + elimHtml;
   }
 
-  // کارت بازیکن دارای نوبت فعلی
+  const timerCard = document.getElementById('bomb-timer-card');
   const turnAvatar = document.getElementById('turn-avatar');
   const turnName = document.getElementById('turn-player-name');
   const botPill = document.getElementById('bot-thinking-pill');
@@ -118,22 +119,46 @@ export function renderGameHUD() {
   const passBtn = document.getElementById('pass-bomb-btn');
 
   if (currentPlayer) {
-    if (turnAvatar) turnAvatar.textContent = currentPlayer.avatar || '🦁';
+    const isHumanActiveTurn =
+      match.phase === 'playing' &&
+      !currentPlayer.isBot &&
+      (!match.isOnline || isMyOnlineTurn());
+
+    if (timerCard) {
+      timerCard.classList.toggle('turn-card-mine', isHumanActiveTurn);
+      timerCard.classList.toggle('turn-card-other', !isHumanActiveTurn);
+    }
+
+    if (turnAvatar) {
+      turnAvatar.textContent = currentPlayer.avatar || '🦁';
+      turnAvatar.className = isHumanActiveTurn
+        ? 'w-12 h-12 rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-2xl shrink-0 shadow-lg shadow-emerald-500/20 transition-all'
+        : 'w-12 h-12 rounded-2xl bg-slate-800/90 border-2 border-slate-700 flex items-center justify-center text-2xl shrink-0 transition-all';
+    }
+
     if (turnName) turnName.textContent = currentPlayer.name || 'بازیکن';
     if (botPill) botPill.classList.toggle('hidden', !currentPlayer.isBot);
 
     if (turnBanner) {
-      if (match.isOnline) {
-        turnBanner.classList.remove('hidden');
+      turnBanner.classList.remove('hidden');
+      if (currentPlayer.isBot) {
+        turnBanner.textContent = `🤖 نوبت ${currentPlayer.name} (ربات)...`;
+        turnBanner.className =
+          'inline-flex items-center gap-1 text-[11px] font-black mt-1 px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-400/35';
+      } else if (match.isOnline) {
         if (isMyOnlineTurn()) {
-          turnBanner.textContent = '🎯 نوبت شماست!';
-          turnBanner.className = 'text-xs font-black mt-0.5 text-emerald-400';
+          turnBanner.textContent = '🎯 نوبت شماست! پاسخ دهید';
+          turnBanner.className =
+            'inline-flex items-center gap-1 text-[11px] font-black mt-1 px-2.5 py-0.5 rounded-lg bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 animate-pulse';
         } else {
-          turnBanner.textContent = `⏳ نوبت ${currentPlayer.name}`;
-          turnBanner.className = 'text-xs font-bold mt-0.5 text-slate-400';
+          turnBanner.textContent = `⏳ در انتظار ${currentPlayer.name}...`;
+          turnBanner.className =
+            'inline-flex items-center gap-1 text-[11px] font-bold mt-1 px-2.5 py-0.5 rounded-lg bg-slate-800/90 text-slate-300 border border-slate-700/80';
         }
       } else {
-        turnBanner.classList.add('hidden');
+        turnBanner.textContent = `🎯 نوبت ${currentPlayer.name} — پاسخ دهید`;
+        turnBanner.className =
+          'inline-flex items-center gap-1 text-[11px] font-black mt-1 px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/45';
       }
     }
 
@@ -148,7 +173,6 @@ export function renderGameHUD() {
     }
   }
 
-  // بروزرسانی اولیه تایمر ۳۰ ثانیه‌ای
   if (match.phase === 'playing' && match.roundEndsAt > 0) {
     renderBombTimerUI(getRemainingMs(match.roundEndsAt));
   }
@@ -156,7 +180,7 @@ export function renderGameHUD() {
   syncReactionsBarVisibility();
 }
 
-// ==================== نمایش نمای بازی فعال (کوییز / کلمات / ریاضی / رنگ‌ها) ====================
+// ==================== نمایش نمای بازی فعال (۶ بازی کامل) ====================
 export function renderActiveChallengeView() {
   const match = state.match;
   const gameId = match.game || 'quiz';
@@ -166,7 +190,9 @@ export function renderActiveChallengeView() {
     quiz: 'view-quiz',
     words: 'view-words',
     math: 'view-math',
-    stroop: 'view-stroop'
+    stroop: 'view-stroop',
+    spy: 'view-spy',
+    pattern: 'view-pattern'
   };
 
   Object.entries(viewIds).forEach(([key, elId]) => {
@@ -192,10 +218,14 @@ export function renderActiveChallengeView() {
     renderMathChallenge(challenge, { locked });
   } else if (gameId === 'stroop') {
     renderStroopChallenge(challenge, { locked });
+  } else if (gameId === 'spy') {
+    renderSpyChallenge(challenge, { locked });
+  } else if (gameId === 'pattern') {
+    renderPatternChallenge(challenge, { locked });
   }
 }
 
-// ==================== ۱. اورلی شمارش معکوس ۴ ثانیه‌ای شروع بازی (بند ۹) ====================
+// ==================== ۱. اورلی شمارش معکوس ۴ ثانیه‌ای شروع بازی ====================
 export function hideStartCountdownOverlay() {
   const overlay = document.getElementById('start-countdown-overlay');
   if (overlay) overlay.classList.add('hidden');
@@ -234,7 +264,7 @@ export function showStartCountdownOverlay({ endsAt = null, onComplete } = {}) {
   });
 }
 
-// ==================== ۲. مودال پایان راند با شمارش معکوس ۶ ثانیه‌ای خودکار (بند ۹) ====================
+// ==================== ۲. مودال پایان راند با شمارش معکوس ۶ ثانیه‌ای خودکار ====================
 export function hideRoundEndModal() {
   const modal = document.getElementById('round-end-modal');
   if (modal) modal.classList.add('hidden');
@@ -305,7 +335,7 @@ export function showRoundEndModal({ endsAt = null, onComplete } = {}) {
   });
 }
 
-// ==================== ۳. صفحه نتایج و قهرمان با شمارش معکوس ۲۰ ثانیه‌ای خودکار (بند ۹ و ۱۲) ====================
+// ==================== ۳. صفحه نتایج و قهرمان با شمارش معکوس ۲۰ ثانیه‌ای بی‌صدا ====================
 export function stopVictoryConfetti() {
   if (confettiAnimId) {
     cancelAnimationFrame(confettiAnimId);
@@ -390,18 +420,17 @@ export function showVictoryScreen({ endsAt = null, onComplete } = {}) {
   if (winnerAvatar) winnerAvatar.textContent = winner.avatar || '👑';
   if (winnerName) winnerName.textContent = winner.name || 'قهرمان';
   if (winnerSub) {
-    const pts = Number(winner.earnedPoints || 100);
+    const pts = Math.max(0, Number(winner.earnedPoints ?? 100));
     winnerSub.textContent = `👑 +${toPersianDigits(pts)} امتیاز`;
   }
 
-  // رندر رده‌بندی نهایی با امتیاز کسب‌شده این دست و امتیاز تجمعی
   if (standingsList) {
     const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
     standingsList.innerHTML = standings
       .map((item) => {
         const rank = Number(item.rank || 1);
-        const earned = Number(item.earnedPoints || 0);
-        const total = Number(item.sessionScore || 0);
+        const earned = Math.max(0, Number(item.earnedPoints || 0));
+        const total = Math.max(0, Number(item.sessionScore || 0));
         const rankBadge = medals[rank] || toPersianDigits(rank);
         const rowStyle =
           rank === 1
@@ -411,7 +440,7 @@ export function showVictoryScreen({ endsAt = null, onComplete } = {}) {
         const earnedBadge =
           earned > 0
             ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[11px] font-black">+${toPersianDigits(earned)}</span>`
-            : `<span class="px-2 py-0.5 rounded-md bg-slate-900 text-slate-500 text-[11px] font-bold">۰</span>`;
+            : `<span class="px-2 py-0.5 rounded-md bg-slate-900 text-slate-400 text-[11px] font-bold">۰</span>`;
 
         return `
           <div class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 ${rowStyle}">
@@ -430,7 +459,6 @@ export function showVictoryScreen({ endsAt = null, onComplete } = {}) {
       .join('');
   }
 
-  // تنظیم متن دکمه بازگشت و نمایش دکمه ریست امتیاز برای میزبان
   const isOnline = Boolean(state.match.isOnline);
   const canReset = isOnline ? amIOnlineHost() : standings.some((s) => Number(s.sessionScore || 0) > 0);
 
@@ -452,7 +480,7 @@ export function showVictoryScreen({ endsAt = null, onComplete } = {}) {
   haptic('success');
   startVictoryConfetti();
 
-  // شمارش معکوس ۲۰ ثانیه‌ای خودکار برای بازگشت به اتاق انتظار
+  // شمارش معکوس ۲۰ ثانیه‌ای کاملاً بی‌صدا
   runVictoryCountdown({
     endsAt: endsAt || state.match.countdownEndsAt,
     onTick: (sec) => {
@@ -483,7 +511,6 @@ export function bindGameViewEvents({
   gameViewHandlers.onResetScoresFromVictory =
     typeof onResetScoresFromVictory === 'function' ? onResetScoresFromVictory : null;
 
-  // دکمه تاکتیکی پاس بمب (۱ بار در کل بازی)
   document.getElementById('pass-bomb-btn')?.addEventListener('click', () => {
     const btn = document.getElementById('pass-bomb-btn');
     if (!btn || btn.disabled) return;
@@ -494,7 +521,6 @@ export function bindGameViewEvents({
     }
   });
 
-  // دکمه خروج از بازی
   document.getElementById('quit-game-btn')?.addEventListener('click', () => {
     sfx.click();
     haptic('warning');
@@ -503,7 +529,6 @@ export function bindGameViewEvents({
     }
   });
 
-  // دکمه بازگشت به اتاق / بازی مجدد در صفحه نتایج
   document.getElementById('play-again-btn')?.addEventListener('click', () => {
     stopOverlayCountdown();
     stopVictoryConfetti();
@@ -514,7 +539,6 @@ export function bindGameViewEvents({
     }
   });
 
-  // دکمه ریست امتیاز در صفحه نتایج
   document.getElementById('victory-reset-scores-btn')?.addEventListener('click', () => {
     sfx.click();
     haptic('warning');
@@ -523,7 +547,6 @@ export function bindGameViewEvents({
     }
   });
 
-  // دکمه اشتراک نتیجه در تلگرام
   document.getElementById('share-result-btn')?.addEventListener('click', () => {
     const results = state.match.victoryResults || {};
     const gameMeta = GAME_MODES[state.match.game] || GAME_MODES.quiz;
@@ -532,7 +555,7 @@ export function bindGameViewEvents({
 
     const topLines = standings
       .slice(0, 3)
-      .map((s) => `${toPersianDigits(s.rank)}. ${s.avatar} ${s.name} (${toPersianDigits(s.sessionScore)} امتیاز)`)
+      .map((s) => `${toPersianDigits(s.rank)}. ${s.avatar} ${s.name} (${toPersianDigits(Math.max(0, Number(s.sessionScore || 0)))} امتیاز)`)
       .join('\n');
 
     const summary = `🏆 نتیجه «آرنا بقا» (${gameMeta.name})\n👑 قهرمان: ${winner.avatar || '👑'} ${winner.name || 'قهرمان'}\n\n${topLines}\n\nبیا تو هم بازی کن:`;
