@@ -1,7 +1,10 @@
-// ==================== نقطه ورود اصلی برنامه، هماهنگی ماژول‌ها، موتور ۶ بازی و ربات‌ها ====================
+// ==================== نقطه ورود اصلی برنامه، اعتبارسنجی یکتا، پاکسازی چرخه عمر و کلید جواب امن ====================
 import {
   BOT_DELAY_MIN_MS,
-  BOT_DELAY_MAX_MS
+  BOT_DELAY_MAX_MS,
+  DEFAULT_BOT_DIFFICULTY,
+  NETWORK_TIME_TOLERANCE_MS,
+  getBotConfig
 } from './config.js';
 import {
   state,
@@ -20,6 +23,7 @@ import {
 } from './telegram.js';
 import { sfx, syncSoundButtons, toggleSound } from './audio.js';
 import {
+  getSyncedNow,
   getRemainingMs,
   showBonusTimeEffect,
   stopBombTimer,
@@ -32,14 +36,14 @@ import {
   computeNextTurnTransition,
   resolveEliminationPayload,
   applyMatchSnapshotToState
-} from './core/RoundManager.js';
+} from './core/roundManager.js';
 import {
   loadLocalLeaderboard,
   recordMatchResults,
   resetLocalSessionScores,
   updateLobbyScoreBadge
 } from './core/scoring.js';
-import { initFirebase } from './online/firebase.js';
+import { initFirebase, getRoomDocRef, doc, setDoc } from './online/firebase.js';
 import {
   setRoomCallbacks,
   createOnlineRoom,
@@ -49,7 +53,9 @@ import {
   startOnlineMatch,
   commitOnlineMatchTransaction,
   returnOnlineRoomToWaiting,
-  subscribeOpenRooms
+  refreshUserPreviousActiveRooms,
+  getActiveSessionRoomCode,
+  removeUserVisitedRoom
 } from './online/roomService.js';
 import {
   sendLiveReaction,
@@ -58,6 +64,8 @@ import {
 import {
   ensureQuizDataLoaded,
   createQuizChallenge,
+  evaluateQuizAnswer,
+  renderQuizChallenge,
   bindQuizEvents,
   pickQuizBotAnswer
 } from './games/quiz.js';
@@ -66,26 +74,37 @@ import {
   createInitialWordChallenge,
   createNextWordChallenge,
   hideWordInlineAlert,
+  cleanupWordsGame,
   bindWordsEvents,
   pickWordBotMove
 } from './games/words.js';
 import {
   createMathChallenge,
+  evaluateMathAnswer,
+  computeContinuousMathLevel,
   bindMathEvents,
   pickMathBotAnswer
 } from './games/math.js';
 import {
   createStroopChallenge,
+  evaluateStroopAnswer,
+  recordStroopTelemetry,
+  cleanupStroopGame,
   bindStroopEvents,
   pickStroopBotAnswer
 } from './games/stroop.js';
 import {
   createSpyChallenge,
+  evaluateSpyAnswer,
+  renderSpyChallenge,
+  cleanupSpyGame,
   bindSpyEvents,
   pickSpyBotAnswer
 } from './games/spy.js';
 import {
   createPatternChallenge,
+  evaluatePatternSequence,
+  cleanupPatternGame,
   bindPatternEvents,
   pickPatternBotAnswer
 } from './games/pattern.js';
@@ -126,6 +145,141 @@ let lastPhaseSignature = '';
 let lastVictoryRecordedSignature = '';
 let lastRoundEndsAtObserved = 0;
 let lastWordsStateSignature = '';
+let turnSubmissionInFlight = false;
+let activeAnswerKey = null;
+
+// پاکسازی کامل تایمرها و وضعیت‌های داخلی تمام ۶ بازی
+function cleanupAllMiniGames() {
+  cleanupPatternGame();
+  cleanupStroopGame();
+  cleanupWordsGame();
+  cleanupSpyGame();
+}
+
+// ذخیره کلید پاسخ در زیرکالکشن محرمانه اتاق یا حافظه ایزوله (جدا از publicChallenge)
+async function persistAnswerKeyForChallenge(matchSnapshot, answerKey) {
+  activeAnswerKey = answerKey || null;
+  state.match.localAnswerKey = !matchSnapshot.isOnline ? answerKey || null : null;
+
+  if (matchSnapshot.isOnline && state.fb.db && state.online.roomCode && answerKey) {
+    try {
+      const secretRef = doc(
+        getRoomDocRef(state.online.roomCode),
+        'secrets',
+        'current_challenge'
+      );
+      await setDoc(secretRef, {
+        matchId: matchSnapshot.matchId,
+        challengeId: answerKey.challengeId,
+        type: answerKey.type,
+        answerKey,
+        updatedAtMs: getSyncedNow()
+      });
+    } catch (e) {
+      console.warn('Secret key write skipped:', e?.message || e);
+    }
+  }
+}
+
+// ارزیابی پاسخ از طریق Worker سمت سرور یا ارزیابی محلی ایمن
+async function verifyChallengeAnswer({
+  challenge,
+  payload,
+  botDecision = null
+}) {
+  if (!challenge) {
+    return { isCorrect: false, correctAnswer: '' };
+  }
+
+  const botCfg = getBotConfig();
+  if (state.match.isOnline && botCfg.verifyWorkerUrl && !botDecision) {
+    try {
+      const res = await fetch(`${botCfg.verifyWorkerUrl.replace(/\/$/, '')}/api/verify-answer`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roomCode: state.online.roomCode,
+          matchId: state.match.matchId,
+          challengeId: challenge.challengeId,
+          game: challenge.type,
+          actorUid: state.myUid,
+          initData: state.tg.initDataRaw || '',
+          submission: payload
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && typeof data.isCorrect === 'boolean') {
+          return {
+            isCorrect: data.isCorrect,
+            correctAnswer: data.correctAnswer || '',
+            reveal: data.reveal || null
+          };
+        }
+      }
+    } catch (err) {
+      console.warn('Server answer verification fallback:', err?.message || err);
+    }
+  }
+
+  const key = activeAnswerKey || state.match.localAnswerKey;
+
+  if (botDecision) {
+    return {
+      isCorrect: Boolean(botDecision.isCorrect),
+      correctAnswer: key?.correctAnswer || '',
+      reveal: key || null
+    };
+  }
+
+  if (challenge.type === 'quiz') {
+    const evalRes = evaluateQuizAnswer(key, payload.chosenIndex);
+    return {
+      isCorrect: Boolean(evalRes?.isCorrect),
+      correctAnswer: evalRes?.correctAnswer || '',
+      reveal: evalRes
+    };
+  }
+
+  if (challenge.type === 'math') {
+    const evalRes = evaluateMathAnswer(key, payload.userAnswer);
+    return {
+      isCorrect: Boolean(evalRes?.isCorrect),
+      correctAnswer: evalRes?.correctAnswer || '',
+      reveal: evalRes
+    };
+  }
+
+  if (challenge.type === 'stroop') {
+    const evalRes = evaluateStroopAnswer(key, payload.chosenColorId);
+    recordStroopTelemetry(challenge.mode, Boolean(evalRes?.isCorrect));
+    return {
+      isCorrect: Boolean(evalRes?.isCorrect),
+      correctAnswer: evalRes?.correctAnswer || '',
+      reveal: evalRes
+    };
+  }
+
+  if (challenge.type === 'spy') {
+    const evalRes = evaluateSpyAnswer(key, payload.chosenIndex);
+    return {
+      isCorrect: Boolean(evalRes?.isCorrect),
+      correctAnswer: evalRes?.correctAnswer || '',
+      reveal: evalRes
+    };
+  }
+
+  if (challenge.type === 'pattern') {
+    const evalRes = evaluatePatternSequence(key, payload.submittedSequence);
+    return {
+      isCorrect: Boolean(evalRes?.isCorrect),
+      correctAnswer: evalRes?.correctAnswer || '',
+      reveal: evalRes
+    };
+  }
+
+  return { isCorrect: false, correctAnswer: '' };
+}
 
 // ==================== ساخت چالش جدید متناسب با نوع بازی (هر ۶ بازی) ====================
 async function generateChallengeForMatch(matchSnapshot, { isRoundStart = false, acceptedWord = '' } = {}) {
@@ -135,41 +289,75 @@ async function generateChallengeForMatch(matchSnapshot, { isRoundStart = false, 
     const used = Array.isArray(matchSnapshot.usedQuizIndices)
       ? [...matchSnapshot.usedQuizIndices]
       : [];
-    const challenge = await createQuizChallenge(used);
-    return { challenge, updatedUsedQuizIndices: used };
+    const built = await createQuizChallenge(used, {
+      round: matchSnapshot.round || 1,
+      lastCategory: matchSnapshot.lastQuizCategory || ''
+    });
+    return {
+      challenge: built.publicChallenge,
+      answerKey: built.answerKey,
+      updatedUsedQuizIndices: used,
+      lastQuizCategory: built.category
+    };
   }
 
   if (game === 'words') {
     if (isRoundStart) {
-      const challenge = await createInitialWordChallenge();
+      const built = await createInitialWordChallenge();
       return {
-        challenge,
-        initialWordChain: challenge.seedWord ? [challenge.seedWord] : []
+        challenge: built,
+        answerKey: { challengeId: built.challengeId, type: 'words', correctAnswer: '' },
+        initialWordChain: built.seedWord ? [built.seedWord] : []
       };
     }
     const usedWords = Array.isArray(matchSnapshot.usedWords) ? matchSnapshot.usedWords : [];
-    const challenge = await createNextWordChallenge(acceptedWord, usedWords);
-    return { challenge };
+    const chain = Array.isArray(matchSnapshot.wordChain) ? matchSnapshot.wordChain : [];
+    const anchorWord = acceptedWord || chain[chain.length - 1] || '';
+    const built = await createNextWordChallenge(anchorWord, usedWords);
+    return {
+      challenge: built,
+      answerKey: { challengeId: built.challengeId, type: 'words', correctAnswer: '' }
+    };
   }
 
   if (game === 'math') {
-    const level = Math.max(1, Number(matchSnapshot.mathLevel || 1));
-    return { challenge: createMathChallenge(level) };
+    const level = computeContinuousMathLevel(matchSnapshot.round || 1, matchSnapshot.mathStep || 0);
+    const built = createMathChallenge(level);
+    return {
+      challenge: built.publicChallenge,
+      answerKey: built.answerKey
+    };
   }
 
   if (game === 'spy') {
-    return { challenge: createSpyChallenge() };
+    const usedSpy = Array.isArray(matchSnapshot.usedSpyIndices)
+      ? [...matchSnapshot.usedSpyIndices]
+      : [];
+    const built = createSpyChallenge(usedSpy, matchSnapshot.round || 1);
+    return {
+      challenge: built.publicChallenge,
+      answerKey: built.answerKey,
+      updatedUsedSpyIndices: usedSpy
+    };
   }
 
   if (game === 'pattern') {
     const roundNum = Math.max(1, Number(matchSnapshot.round || 1));
-    return { challenge: createPatternChallenge(roundNum) };
+    const built = createPatternChallenge(roundNum);
+    return {
+      challenge: built.publicChallenge,
+      answerKey: built.answerKey
+    };
   }
 
-  return { challenge: createStroopChallenge() };
+  const built = createStroopChallenge(matchSnapshot.lastStroopSignature || '');
+  return {
+    challenge: built.publicChallenge,
+    answerKey: built.answerKey,
+    lastStroopSignature: built.signature
+  };
 }
 
-// پیش‌بارگذاری داده‌های بازی در طول شمارش معکوس ۴ ثانیه‌ای شروع
 async function preloadGameAssets(game) {
   if (game === 'quiz') {
     await ensureQuizDataLoaded();
@@ -178,7 +366,7 @@ async function preloadGameAssets(game) {
   }
 }
 
-// ==================== مدیریت هوشمند نوبت ربات‌ها برای هر ۶ بازی ====================
+// ==================== مدیریت هوشمند نوبت ربات‌ها ====================
 function cancelBotTurn() {
   if (state.timers.botTimeout) {
     clearTimeout(state.timers.botTimeout);
@@ -193,60 +381,118 @@ function scheduleBotTurnIfNeeded() {
   if (state.match.isOnline && !amIOnlineHost()) return;
 
   const current = getCurrentTurnPlayer();
-  if (!current || !current.isBot) return;
+  if (!current || !current.isBot || !current.alive) return;
 
   const remMs = getRemainingMs(state.match.roundEndsAt);
   if (remMs <= 350) return;
 
-  const extraPatternDelay = state.match.game === 'pattern' ? 1300 : 0;
+  const difficulty = current.botDifficulty || state.lobby.botDifficulty || DEFAULT_BOT_DIFFICULTY;
+  const speedFactor = difficulty === 'hard' ? 0.76 : difficulty === 'easy' ? 1.28 : 1.0;
+  const extraPatternDelay = state.match.game === 'pattern' ? 1400 : 0;
+
   const rawDelay =
     extraPatternDelay +
-    BOT_DELAY_MIN_MS +
-    Math.floor(Math.random() * (BOT_DELAY_MAX_MS - BOT_DELAY_MIN_MS));
+    Math.round(
+      (BOT_DELAY_MIN_MS + Math.random() * (BOT_DELAY_MAX_MS - BOT_DELAY_MIN_MS)) * speedFactor
+    );
   const delay = Math.min(rawDelay, Math.max(450, remMs - 250));
+
+  const expectedMatchId = state.match.matchId;
+  const expectedChallengeId = state.match.currentChallenge?.challengeId;
   const expectedRound = state.match.round;
   const expectedTurnCursor = state.match.turnCursor;
+  const expectedTurnSeq = state.match.turnSeq;
   const expectedBotId = current.id;
 
   state.timers.botTimeout = setTimeout(async () => {
     state.timers.botTimeout = null;
 
     if (!state.match.active || state.match.phase !== 'playing') return;
-    if (state.match.round !== expectedRound || state.match.turnCursor !== expectedTurnCursor) return;
+    if (
+      state.match.matchId !== expectedMatchId ||
+      state.match.currentChallenge?.challengeId !== expectedChallengeId ||
+      state.match.round !== expectedRound ||
+      state.match.turnCursor !== expectedTurnCursor ||
+      state.match.turnSeq !== expectedTurnSeq
+    ) {
+      return;
+    }
     if (state.match.isOnline && !amIOnlineHost()) return;
 
     const botNow = getCurrentTurnPlayer();
-    if (!botNow || botNow.id !== expectedBotId || !botNow.isBot) return;
+    if (!botNow || botNow.id !== expectedBotId || !botNow.isBot || !botNow.alive) return;
+    if (getRemainingMs(state.match.roundEndsAt) <= 100) return;
 
     const challenge = state.match.currentChallenge;
-    if (!challenge) return;
-
+    const key = activeAnswerKey || state.match.localAnswerKey;
     const game = state.match.game;
 
     if (game === 'quiz') {
-      const chosenIdx = pickQuizBotAnswer(challenge);
-      const isCorrect = chosenIdx === challenge.correctIndex;
-      if (isCorrect) {
+      const chosenIdx = pickQuizBotAnswer(challenge, key, difficulty);
+      const verdict = await verifyChallengeAnswer({
+        challenge,
+        payload: { chosenIndex: chosenIdx },
+        botDecision: { isCorrect: chosenIdx === key?.correctIndex }
+      });
+      if (verdict.isCorrect) {
         sfx.success();
-        await handleCorrectTurnMove();
+        await handleCorrectTurnMove({
+          expectedMatchId,
+          expectedChallengeId,
+          expectedActorId: botNow.id,
+          expectedRound,
+          expectedCursor: expectedTurnCursor,
+          expectedSeq: expectedTurnSeq
+        });
       } else {
         sfx.error();
         await handleEliminationMove({
+          playerId: botNow.id,
+          expectedMatchId,
+          expectedChallengeId,
+          requireActiveTurn: true,
+          expectedRound,
+          expectedCursor: expectedTurnCursor,
+          expectedSeq: expectedTurnSeq,
+          eliminationType: 'gameplay',
           reason: `${botNow.name} پاسخ اشتباه داد!`,
-          correctAnswer: challenge.correctAnswer
+          correctAnswer: verdict.correctAnswer
         });
       }
       return;
     }
 
     if (game === 'words') {
-      const move = await pickWordBotMove(challenge, state.match.usedWords);
+      const move = await pickWordBotMove(challenge, state.match.usedWords, difficulty);
+      if (
+        state.match.matchId !== expectedMatchId ||
+        state.match.currentChallenge?.challengeId !== expectedChallengeId ||
+        getCurrentTurnPlayer()?.id !== expectedBotId
+      ) {
+        return;
+      }
       if (move.success && move.word) {
         sfx.success();
-        await handleCorrectTurnMove({ acceptedWord: move.word });
+        await handleCorrectTurnMove({
+          acceptedWord: move.word,
+          expectedMatchId,
+          expectedChallengeId,
+          expectedActorId: botNow.id,
+          expectedRound,
+          expectedCursor: expectedTurnCursor,
+          expectedSeq: expectedTurnSeq
+        });
       } else {
         sfx.error();
         await handleEliminationMove({
+          playerId: botNow.id,
+          expectedMatchId,
+          expectedChallengeId,
+          requireActiveTurn: true,
+          expectedRound,
+          expectedCursor: expectedTurnCursor,
+          expectedSeq: expectedTurnSeq,
+          eliminationType: 'gameplay',
           reason: `${botNow.name} ${move.reason || 'کلمه‌ای پیدا نکرد!'}`,
           correctAnswer: ''
         });
@@ -255,62 +501,120 @@ function scheduleBotTurnIfNeeded() {
     }
 
     if (game === 'math') {
-      const res = pickMathBotAnswer(challenge);
+      const res = pickMathBotAnswer(challenge, key, difficulty);
       if (res.isCorrect) {
         sfx.success();
-        await handleCorrectTurnMove();
+        await handleCorrectTurnMove({
+          expectedMatchId,
+          expectedChallengeId,
+          expectedActorId: botNow.id,
+          expectedRound,
+          expectedCursor: expectedTurnCursor,
+          expectedSeq: expectedTurnSeq
+        });
       } else {
         sfx.error();
         await handleEliminationMove({
+          playerId: botNow.id,
+          expectedMatchId,
+          expectedChallengeId,
+          requireActiveTurn: true,
+          expectedRound,
+          expectedCursor: expectedTurnCursor,
+          expectedSeq: expectedTurnSeq,
+          eliminationType: 'gameplay',
           reason: `${botNow.name} پاسخ اشتباه داد!`,
-          correctAnswer: challenge.correctAnswer
+          correctAnswer: key?.correctAnswer || ''
         });
       }
       return;
     }
 
     if (game === 'stroop') {
-      const chosenColorId = pickStroopBotAnswer(challenge);
-      const isCorrect = chosenColorId === challenge.correctColorId;
-      if (isCorrect) {
+      const chosenColorId = pickStroopBotAnswer(challenge, key, difficulty);
+      if (chosenColorId === key?.correctColorId) {
         sfx.success();
-        await handleCorrectTurnMove();
+        await handleCorrectTurnMove({
+          expectedMatchId,
+          expectedChallengeId,
+          expectedActorId: botNow.id,
+          expectedRound,
+          expectedCursor: expectedTurnCursor,
+          expectedSeq: expectedTurnSeq
+        });
       } else {
         sfx.error();
         await handleEliminationMove({
+          playerId: botNow.id,
+          expectedMatchId,
+          expectedChallengeId,
+          requireActiveTurn: true,
+          expectedRound,
+          expectedCursor: expectedTurnCursor,
+          expectedSeq: expectedTurnSeq,
+          eliminationType: 'gameplay',
           reason: `${botNow.name} رنگ اشتباه زد!`,
-          correctAnswer: challenge.correctAnswer
+          correctAnswer: key?.correctAnswer || ''
         });
       }
       return;
     }
 
     if (game === 'spy') {
-      const chosenIdx = pickSpyBotAnswer(challenge);
-      const isCorrect = chosenIdx === challenge.spyIndex;
-      if (isCorrect) {
+      const chosenIdx = pickSpyBotAnswer(challenge, key, difficulty);
+      if (chosenIdx === key?.spyIndex) {
         sfx.success();
-        await handleCorrectTurnMove();
+        await handleCorrectTurnMove({
+          expectedMatchId,
+          expectedChallengeId,
+          expectedActorId: botNow.id,
+          expectedRound,
+          expectedCursor: expectedTurnCursor,
+          expectedSeq: expectedTurnSeq
+        });
       } else {
         sfx.error();
         await handleEliminationMove({
+          playerId: botNow.id,
+          expectedMatchId,
+          expectedChallengeId,
+          requireActiveTurn: true,
+          expectedRound,
+          expectedCursor: expectedTurnCursor,
+          expectedSeq: expectedTurnSeq,
+          eliminationType: 'gameplay',
           reason: `${botNow.name} جاسوس را اشتباه حدس زد!`,
-          correctAnswer: challenge.correctAnswer
+          correctAnswer: key?.correctAnswer || ''
         });
       }
       return;
     }
 
     if (game === 'pattern') {
-      const isCorrect = pickPatternBotAnswer();
-      if (isCorrect) {
+      const res = pickPatternBotAnswer(challenge, difficulty);
+      if (res.isCorrect) {
         sfx.success();
-        await handleCorrectTurnMove();
+        await handleCorrectTurnMove({
+          expectedMatchId,
+          expectedChallengeId,
+          expectedActorId: botNow.id,
+          expectedRound,
+          expectedCursor: expectedTurnCursor,
+          expectedSeq: expectedTurnSeq
+        });
       } else {
         sfx.error();
         await handleEliminationMove({
+          playerId: botNow.id,
+          expectedMatchId,
+          expectedChallengeId,
+          requireActiveTurn: true,
+          expectedRound,
+          expectedCursor: expectedTurnCursor,
+          expectedSeq: expectedTurnSeq,
+          eliminationType: 'gameplay',
           reason: `${botNow.name} ترتیب الگو را اشتباه زد!`,
-          correctAnswer: challenge.correctAnswer
+          correctAnswer: key?.correctAnswer || ''
         });
       }
     }
@@ -324,11 +628,27 @@ function beginBombLoopForCurrentMatch() {
       try {
         if (!state.match.active || state.match.phase !== 'playing') return;
         const victim = getCurrentTurnPlayer();
-        const correctAns = state.match.currentChallenge?.correctAnswer || '';
+        if (!victim || !victim.alive) return;
+
+        const expectedMatchId = state.match.matchId;
+        const expectedChallengeId = state.match.currentChallenge?.challengeId;
+        const expectedVictimId = victim.id;
+        const expectedRound = state.match.round;
+        const expectedCursor = state.match.turnCursor;
+        const expectedSeq = state.match.turnSeq;
+        const correctAns =
+          (activeAnswerKey || state.match.localAnswerKey)?.correctAnswer || '';
 
         if (!state.match.isOnline || amIOnlineHost()) {
           await handleEliminationMove({
-            playerId: victim?.id,
+            playerId: expectedVictimId,
+            expectedMatchId,
+            expectedChallengeId,
+            requireActiveTurn: true,
+            expectedRound,
+            expectedCursor,
+            expectedSeq,
+            eliminationType: 'timeout',
             reason: 'زمان بمب تمام شد!',
             correctAnswer: correctAns
           });
@@ -338,179 +658,320 @@ function beginBombLoopForCurrentMatch() {
         setTimeout(async () => {
           try {
             if (!state.match.active || state.match.phase !== 'playing') return;
+            if (
+              state.match.matchId !== expectedMatchId ||
+              state.match.round !== expectedRound ||
+              state.match.turnCursor !== expectedCursor ||
+              state.match.turnSeq !== expectedSeq
+            ) {
+              return;
+            }
             if (getRemainingMs(state.match.roundEndsAt) > 0) return;
 
             await handleEliminationMove({
-              playerId: getCurrentTurnPlayer()?.id,
+              playerId: expectedVictimId,
+              expectedMatchId,
+              expectedChallengeId,
+              requireActiveTurn: true,
+              expectedRound,
+              expectedCursor,
+              expectedSeq,
+              eliminationType: 'timeout',
               reason: 'زمان بمب تمام شد!',
-              correctAnswer: state.match.currentChallenge?.correctAnswer || ''
+              correctAnswer: correctAns
             });
           } catch (err) {
-            console.error('Fallback expiration error:', err);
+            console.warn('Fallback expiration skipped:', err?.message || err);
           }
-        }, 1500);
+        }, 1600);
       } catch (err) {
-        console.error('Bomb expiration error:', err);
+        console.warn('Bomb expiration skipped:', err?.message || err);
       }
     }
   });
 }
 
-// ==================== ثبت حرکت صحیح / پاس بمب و انتقال نوبت (تنظیم روی ۳ ثانیه در زمان زیر ۳ ثانیه) ====================
-async function handleCorrectTurnMove({ acceptedWord = '', isPass = false } = {}) {
+// ==================== ثبت حرکت صحیح / پاس بمب با اعتبارسنجی کامل ====================
+async function handleCorrectTurnMove({
+  acceptedWord = '',
+  isPass = false,
+  expectedMatchId = null,
+  expectedChallengeId = null,
+  expectedActorId = null,
+  expectedRound = null,
+  expectedCursor = null,
+  expectedSeq = null
+} = {}) {
   if (!state.match.active || state.match.phase !== 'playing') return;
-  cancelBotTurn();
+  if (turnSubmissionInFlight) return;
 
   const current = getCurrentTurnPlayer();
-  if (!current) return;
+  if (!current || !current.alive) return;
 
-  const isWords = state.match.game === 'words';
-  const isMath = state.match.game === 'math';
+  const matchIdCheck = expectedMatchId || state.match.matchId;
+  const challengeIdCheck = expectedChallengeId || state.match.currentChallenge?.challengeId;
+  const actorIdCheck = expectedActorId || current.id;
+  const roundCheck = expectedRound !== null ? expectedRound : state.match.round;
+  const cursorCheck = expectedCursor !== null ? expectedCursor : state.match.turnCursor;
+  const seqCheck = expectedSeq !== null ? expectedSeq : state.match.turnSeq;
 
-  const prevUsedWords = Array.isArray(state.match.usedWords) ? [...state.match.usedWords] : [];
-  const prevWordChain = Array.isArray(state.match.wordChain) ? [...state.match.wordChain] : [];
-  if (isWords && acceptedWord) {
-    prevUsedWords.push(acceptedWord);
-    prevWordChain.push(acceptedWord);
-  }
-
-  const playersList = Array.isArray(state.match.players) ? state.match.players : [];
-  const totalCorrectSoFar = playersList.reduce(
-    (sum, p) => sum + Number(p.correctCount || 0),
-    0
-  );
-  const nextMathLevel = isMath
-    ? 1 + Math.floor((totalCorrectSoFar + (isPass ? 0 : 1)) / 3)
-    : state.match.mathLevel;
-
-  const tempSnapshot = {
-    ...state.match,
-    usedWords: prevUsedWords,
-    wordChain: prevWordChain,
-    mathLevel: nextMathLevel
-  };
-
-  const { challenge, updatedUsedQuizIndices } = await generateChallengeForMatch(tempSnapshot, {
-    isRoundStart: false,
-    acceptedWord
-  });
-
-  if (!state.match.isOnline) {
-    const transition = computeNextTurnTransition(tempSnapshot, {
-      incrementCorrectForId: isPass ? null : current.id,
-      markPassUsedForId: isPass ? current.id : null,
-      nextChallenge: challenge
-    });
-
-    const nextMatch = {
-      ...transition.match,
-      usedQuizIndices: updatedUsedQuizIndices || tempSnapshot.usedQuizIndices
-    };
-
-    applyMatchSnapshotToState(nextMatch);
-    hideWordInlineAlert();
-
-    if (transition.bonusApplied) {
-      showBonusTimeEffect();
-    } else if (isPass) {
-      showFeedbackToast(`⚡ بمب به ${transition.nextPlayer?.name || 'نفر بعدی'} پاس داده شد!`, 'warning');
-    }
-
-    renderGameHUD();
-    renderActiveChallengeView();
-    scheduleBotTurnIfNeeded();
+  if (
+    state.match.matchId !== matchIdCheck ||
+    state.match.currentChallenge?.challengeId !== challengeIdCheck ||
+    String(current.id) !== String(actorIdCheck)
+  ) {
     return;
   }
 
-  const expectedRound = state.match.round;
-  const expectedCursor = state.match.turnCursor;
+  const remMs = getRemainingMs(state.match.roundEndsAt);
+  if (Number(state.match.roundEndsAt || 0) > 0 && remMs <= -NETWORK_TIME_TOLERANCE_MS) {
+    return;
+  }
 
-  await commitOnlineMatchTransaction((remoteMatch) => {
-    if (
-      !remoteMatch ||
-      remoteMatch.phase !== 'playing' ||
-      remoteMatch.round !== expectedRound ||
-      remoteMatch.turnCursor !== expectedCursor
-    ) {
-      return null;
+  turnSubmissionInFlight = true;
+  cancelBotTurn();
+
+  try {
+    const isWords = state.match.game === 'words';
+    const isMath = state.match.game === 'math';
+
+    const prevUsedWords = Array.isArray(state.match.usedWords) ? [...state.match.usedWords] : [];
+    const prevWordChain = Array.isArray(state.match.wordChain) ? [...state.match.wordChain] : [];
+    if (isWords && acceptedWord) {
+      prevUsedWords.push(acceptedWord);
+      prevWordChain.push(acceptedWord);
     }
 
-    const mergedSnapshot = {
-      ...remoteMatch,
-      usedWords: isWords && acceptedWord ? [...(remoteMatch.usedWords || []), acceptedWord] : remoteMatch.usedWords,
-      wordChain: isWords && acceptedWord ? [...(remoteMatch.wordChain || []), acceptedWord] : remoteMatch.wordChain,
+    const nextMathStep = isMath && !isPass
+      ? Number(state.match.mathStep || 0) + 1
+      : Number(state.match.mathStep || 0);
+    const nextMathLevel = isMath
+      ? computeContinuousMathLevel(state.match.round || 1, nextMathStep)
+      : state.match.mathLevel;
+
+    const tempSnapshot = {
+      ...state.match,
+      usedWords: prevUsedWords,
+      wordChain: prevWordChain,
+      mathStep: nextMathStep,
       mathLevel: nextMathLevel
     };
 
-    const transition = computeNextTurnTransition(mergedSnapshot, {
-      incrementCorrectForId: isPass ? null : current.id,
-      markPassUsedForId: isPass ? current.id : null,
-      nextChallenge: challenge
+    const builtNext = await generateChallengeForMatch(tempSnapshot, {
+      isRoundStart: false,
+      acceptedWord
     });
 
-    return {
-      ...transition.match,
-      usedQuizIndices: updatedUsedQuizIndices || remoteMatch.usedQuizIndices
-    };
-  });
+    if (
+      !state.match.active ||
+      state.match.phase !== 'playing' ||
+      state.match.matchId !== matchIdCheck ||
+      state.match.currentChallenge?.challengeId !== challengeIdCheck ||
+      getCurrentTurnPlayer()?.id !== actorIdCheck ||
+      getCurrentTurnPlayer()?.alive !== true
+    ) {
+      return;
+    }
+
+    if (!state.match.isOnline) {
+      const transition = computeNextTurnTransition(tempSnapshot, {
+        expectedMatchId: matchIdCheck,
+        expectedChallengeId: challengeIdCheck,
+        expectedActorId: actorIdCheck,
+        incrementCorrectForId: isPass ? null : actorIdCheck,
+        markPassUsedForId: isPass ? actorIdCheck : null,
+        nextChallenge: builtNext.challenge
+      });
+      if (!transition) return;
+
+      const nextMatch = {
+        ...transition.match,
+        turnSeq: Number(state.match.turnSeq || 0) + 1,
+        usedQuizIndices: builtNext.updatedUsedQuizIndices || tempSnapshot.usedQuizIndices,
+        lastQuizCategory: builtNext.lastQuizCategory || tempSnapshot.lastQuizCategory,
+        usedSpyIndices: builtNext.updatedUsedSpyIndices || tempSnapshot.usedSpyIndices,
+        lastStroopSignature: builtNext.lastStroopSignature || tempSnapshot.lastStroopSignature
+      };
+
+      cleanupAllMiniGames();
+      await persistAnswerKeyForChallenge(nextMatch, builtNext.answerKey);
+      applyMatchSnapshotToState(nextMatch);
+      hideWordInlineAlert();
+
+      if (transition.bonusApplied) {
+        showBonusTimeEffect();
+      } else if (isPass) {
+        showFeedbackToast(`⚡ بمب به ${transition.nextPlayer?.name || 'نفر بعدی'} پاس داده شد!`, 'warning');
+      }
+
+      renderGameHUD();
+      renderActiveChallengeView();
+      scheduleBotTurnIfNeeded();
+      return;
+    }
+
+    await persistAnswerKeyForChallenge(state.match, builtNext.answerKey);
+
+    await commitOnlineMatchTransaction((remoteMatch) => {
+      if (
+        !remoteMatch ||
+        remoteMatch.phase !== 'playing' ||
+        String(remoteMatch.matchId) !== String(matchIdCheck) ||
+        String(remoteMatch.currentChallenge?.challengeId) !== String(challengeIdCheck) ||
+        remoteMatch.round !== roundCheck ||
+        remoteMatch.turnCursor !== cursorCheck ||
+        Number(remoteMatch.turnSeq || 0) !== Number(seqCheck || 0)
+      ) {
+        return null;
+      }
+
+      const mergedSnapshot = {
+        ...remoteMatch,
+        usedWords:
+          isWords && acceptedWord ? [...(remoteMatch.usedWords || []), acceptedWord] : remoteMatch.usedWords,
+        wordChain:
+          isWords && acceptedWord ? [...(remoteMatch.wordChain || []), acceptedWord] : remoteMatch.wordChain,
+        mathStep: nextMathStep,
+        mathLevel: nextMathLevel
+      };
+
+      const transition = computeNextTurnTransition(mergedSnapshot, {
+        expectedMatchId: matchIdCheck,
+        expectedChallengeId: challengeIdCheck,
+        expectedActorId: actorIdCheck,
+        incrementCorrectForId: isPass ? null : actorIdCheck,
+        markPassUsedForId: isPass ? actorIdCheck : null,
+        nextChallenge: builtNext.challenge
+      });
+
+      if (!transition) return null;
+
+      return {
+        ...transition.match,
+        usedQuizIndices: builtNext.updatedUsedQuizIndices || remoteMatch.usedQuizIndices,
+        lastQuizCategory: builtNext.lastQuizCategory || remoteMatch.lastQuizCategory,
+        usedSpyIndices: builtNext.updatedUsedSpyIndices || remoteMatch.usedSpyIndices,
+        lastStroopSignature: builtNext.lastStroopSignature || remoteMatch.lastStroopSignature
+      };
+    });
+  } catch (err) {
+    console.error('Turn submission failed:', err);
+    showFeedbackToast('خطا در ثبت پاسخ روی سرور؛ دوباره تلاش کنید', 'error');
+    if (state.match.active && state.match.phase === 'playing') {
+      renderActiveChallengeView();
+    }
+  } finally {
+    turnSubmissionInFlight = false;
+  }
 }
 
-// ==================== ثبت حذف بازیکن در پایان راند یا پایان مسابقه ====================
-async function handleEliminationMove({ playerId = null, reason = 'زمان تمام شد!', correctAnswer = '' } = {}) {
+// ==================== ثبت حذف بازیکن با بررسی کامل ====================
+async function handleEliminationMove({
+  playerId = null,
+  expectedMatchId = null,
+  expectedChallengeId = null,
+  requireActiveTurn = true,
+  expectedRound = null,
+  expectedCursor = null,
+  expectedSeq = null,
+  eliminationType = 'gameplay',
+  reason = 'زمان تمام شد!',
+  correctAnswer = ''
+} = {}) {
   if (!state.match.active || state.match.phase !== 'playing') return;
-  cancelBotTurn();
-  stopBombTimer();
 
   const targetId = playerId || getCurrentTurnPlayer()?.id;
   if (!targetId) return;
 
+  const matchIdCheck = expectedMatchId || state.match.matchId;
+  const challengeIdCheck = expectedChallengeId || state.match.currentChallenge?.challengeId;
+  const roundCheck = expectedRound !== null ? expectedRound : state.match.round;
+  const cursorCheck = expectedCursor !== null ? expectedCursor : state.match.turnCursor;
+  const seqCheck = expectedSeq !== null ? expectedSeq : state.match.turnSeq;
+
+  cancelBotTurn();
+  stopBombTimer();
+
   if (!state.match.isOnline) {
     const resolved = resolveEliminationPayload(state.match, {
       playerId: targetId,
+      expectedMatchId: matchIdCheck,
+      expectedChallengeId: challengeIdCheck,
+      requireActiveTurn,
+      eliminationType,
       reason,
       correctAnswer
     });
-    applyMatchSnapshotToState(resolved.match);
+    if (!resolved) return;
+
+    cleanupAllMiniGames();
+    activeAnswerKey = null;
+    applyMatchSnapshotToState({
+      ...resolved.match,
+      turnSeq: Number(state.match.turnSeq || 0) + 1
+    });
     sfx.boom();
     haptic('heavy');
     syncUIWithMatchPhase(true);
     return;
   }
 
-  const expectedRound = state.match.round;
-  await commitOnlineMatchTransaction((remoteMatch) => {
-    if (!remoteMatch || remoteMatch.phase !== 'playing' || remoteMatch.round !== expectedRound) {
-      return null;
-    }
-    const resolved = resolveEliminationPayload(remoteMatch, {
-      playerId: targetId,
-      reason,
-      correctAnswer
+  try {
+    await commitOnlineMatchTransaction((remoteMatch) => {
+      if (
+        !remoteMatch ||
+        remoteMatch.phase !== 'playing' ||
+        String(remoteMatch.matchId) !== String(matchIdCheck) ||
+        remoteMatch.round !== roundCheck ||
+        (requireActiveTurn && remoteMatch.turnCursor !== cursorCheck) ||
+        Number(remoteMatch.turnSeq || 0) !== Number(seqCheck || 0)
+      ) {
+        return null;
+      }
+
+      const resolved = resolveEliminationPayload(remoteMatch, {
+        playerId: targetId,
+        expectedMatchId: matchIdCheck,
+        expectedChallengeId: challengeIdCheck,
+        requireActiveTurn,
+        eliminationType,
+        reason,
+        correctAnswer
+      });
+
+      return resolved ? resolved.match : null;
     });
-    return resolved.match;
-  });
+  } catch (err) {
+    console.error('Elimination transaction failed:', err);
+    showFeedbackToast('خطای همگام‌سازی حذف بازیکن با سرور', 'error');
+  }
 }
 
-// ==================== شروع راند جدید (راند ۱ پس از ۴ ثانیه، یا راند بعدی پس از ۶ ثانیه) ====================
+// ==================== شروع راند جدید ====================
 async function startNextActiveRound({ isFirstRound = false } = {}) {
   if (!state.match.active) return;
 
-  const { challenge, updatedUsedQuizIndices, initialWordChain } = await generateChallengeForMatch(
-    state.match,
-    { isRoundStart: true }
-  );
+  const matchIdCheck = state.match.matchId;
+  const builtNext = await generateChallengeForMatch(state.match, { isRoundStart: true });
+
+  if (!state.match.active || state.match.matchId !== matchIdCheck) return;
 
   if (!state.match.isOnline) {
     const nextMatch = buildActiveRoundPayload(state.match, {
       isFirstRound,
-      initialChallenge: challenge
+      initialChallenge: builtNext.challenge
     });
-    if (updatedUsedQuizIndices) nextMatch.usedQuizIndices = updatedUsedQuizIndices;
-    if (initialWordChain) {
-      nextMatch.usedWords = [...initialWordChain];
-      nextMatch.wordChain = [...initialWordChain];
+    if (builtNext.updatedUsedQuizIndices) nextMatch.usedQuizIndices = builtNext.updatedUsedQuizIndices;
+    if (builtNext.lastQuizCategory) nextMatch.lastQuizCategory = builtNext.lastQuizCategory;
+    if (builtNext.updatedUsedSpyIndices) nextMatch.usedSpyIndices = builtNext.updatedUsedSpyIndices;
+    if (builtNext.lastStroopSignature) nextMatch.lastStroopSignature = builtNext.lastStroopSignature;
+    if (builtNext.initialWordChain) {
+      nextMatch.usedWords = [...builtNext.initialWordChain];
+      nextMatch.wordChain = [...builtNext.initialWordChain];
     }
 
+    cleanupAllMiniGames();
+    await persistAnswerKeyForChallenge(nextMatch, builtNext.answerKey);
     applyMatchSnapshotToState(nextMatch);
     syncUIWithMatchPhase(true);
     return;
@@ -519,26 +980,36 @@ async function startNextActiveRound({ isFirstRound = false } = {}) {
   const expectedPhase = isFirstRound ? 'starting' : 'round_end';
   const expectedRound = state.match.round;
 
-  await commitOnlineMatchTransaction((remoteMatch) => {
-    if (
-      !remoteMatch ||
-      remoteMatch.phase !== expectedPhase ||
-      remoteMatch.round !== expectedRound
-    ) {
-      return null;
-    }
+  try {
+    await persistAnswerKeyForChallenge(state.match, builtNext.answerKey);
 
-    const nextMatch = buildActiveRoundPayload(remoteMatch, {
-      isFirstRound,
-      initialChallenge: challenge
+    await commitOnlineMatchTransaction((remoteMatch) => {
+      if (
+        !remoteMatch ||
+        String(remoteMatch.matchId) !== String(matchIdCheck) ||
+        remoteMatch.phase !== expectedPhase ||
+        remoteMatch.round !== expectedRound
+      ) {
+        return null;
+      }
+
+      const nextMatch = buildActiveRoundPayload(remoteMatch, {
+        isFirstRound,
+        initialChallenge: builtNext.challenge
+      });
+      if (builtNext.updatedUsedQuizIndices) nextMatch.usedQuizIndices = builtNext.updatedUsedQuizIndices;
+      if (builtNext.lastQuizCategory) nextMatch.lastQuizCategory = builtNext.lastQuizCategory;
+      if (builtNext.updatedUsedSpyIndices) nextMatch.usedSpyIndices = builtNext.updatedUsedSpyIndices;
+      if (builtNext.lastStroopSignature) nextMatch.lastStroopSignature = builtNext.lastStroopSignature;
+      if (builtNext.initialWordChain) {
+        nextMatch.usedWords = [...builtNext.initialWordChain];
+        nextMatch.wordChain = [...builtNext.initialWordChain];
+      }
+      return nextMatch;
     });
-    if (updatedUsedQuizIndices) nextMatch.usedQuizIndices = updatedUsedQuizIndices;
-    if (initialWordChain) {
-      nextMatch.usedWords = [...initialWordChain];
-      nextMatch.wordChain = [...initialWordChain];
-    }
-    return nextMatch;
-  });
+  } catch (err) {
+    console.warn('Start next round transaction skipped:', err?.message || err);
+  }
 }
 
 // ==================== هماهنگ‌سازی کامل رابط کاربری با فاز فعلی مسابقه ====================
@@ -546,8 +1017,9 @@ function syncUIWithMatchPhase(forceTransition = false) {
   const match = state.match;
   if (!match.active) return;
 
+  const challengeId = match.currentChallenge?.challengeId || '';
   const turnOrderStr = Array.isArray(match.turnOrder) ? match.turnOrder.join(',') : '';
-  const signature = `${match.phase}_${match.round}_${match.turnCursor}_${turnOrderStr}`;
+  const signature = `${match.matchId}_${match.phase}_${match.round}_${match.turnCursor}_${match.turnSeq}_${challengeId}_${turnOrderStr}`;
   const isNewPhaseOrTurn = forceTransition || signature !== lastPhaseSignature;
 
   if (
@@ -576,6 +1048,7 @@ function syncUIWithMatchPhase(forceTransition = false) {
   lastWordsStateSignature = `${match.wordLives}_${(match.wordChain || []).length}`;
 
   if (match.phase === 'starting') {
+    cleanupAllMiniGames();
     stopBombTimer();
     hideRoundEndModal();
     stopVictoryConfetti();
@@ -594,7 +1067,7 @@ function syncUIWithMatchPhase(forceTransition = false) {
             if (state.match.active && state.match.phase === 'starting') {
               startNextActiveRound({ isFirstRound: true });
             }
-          }, 1200);
+          }, 1400);
         }
       }
     });
@@ -617,6 +1090,8 @@ function syncUIWithMatchPhase(forceTransition = false) {
   }
 
   if (match.phase === 'round_end') {
+    cleanupAllMiniGames();
+    activeAnswerKey = null;
     cancelBotTurn();
     stopBombTimer();
     hideStartCountdownOverlay();
@@ -641,7 +1116,7 @@ function syncUIWithMatchPhase(forceTransition = false) {
             ) {
               startNextActiveRound({ isFirstRound: false });
             }
-          }, 1200);
+          }, 1400);
         }
       }
     });
@@ -649,16 +1124,19 @@ function syncUIWithMatchPhase(forceTransition = false) {
   }
 
   if (match.phase === 'victory') {
+    cleanupAllMiniGames();
+    activeAnswerKey = null;
     cancelBotTurn();
     stopBombTimer();
     hideStartCountdownOverlay();
     hideRoundEndModal();
 
     const standings = match.victoryResults?.standings || [];
-    const victorySig = `${match.round}_${standings.map((s) => `${s.id}:${s.rank}`).join('|')}`;
+    const victorySig = `${match.matchId}_${standings.map((s) => `${s.id}:${s.rank}`).join('|')}`;
     if (victorySig && victorySig !== lastVictoryRecordedSignature) {
       lastVictoryRecordedSignature = victorySig;
       recordMatchResults({
+        matchId: match.matchId,
         standings,
         game: match.game,
         isOnline: match.isOnline
@@ -676,6 +1154,8 @@ function syncUIWithMatchPhase(forceTransition = false) {
 
 // ==================== بازگشت به اتاق انتظار یا لابی پس از پایان بازی ====================
 async function handleReturnAfterVictory() {
+  cleanupAllMiniGames();
+  activeAnswerKey = null;
   stopOverlayCountdown();
   stopVictoryConfetti();
   lastPhaseSignature = '';
@@ -689,6 +1169,7 @@ async function handleReturnAfterVictory() {
       renderOnlineRoomView(state.online.roomData);
     } else {
       showScreen('lobby');
+      refreshUserPreviousActiveRooms((rooms) => renderOpenRoomsList(rooms));
     }
   } else {
     resetMatchState();
@@ -699,6 +1180,8 @@ async function handleReturnAfterVictory() {
 
 // ==================== شروع مسابقه در حالت تک‌گوشی و حالت آنلاین ====================
 function startLocalMatchFlow(gameId, activePlayers) {
+  cleanupAllMiniGames();
+  activeAnswerKey = null;
   lastPhaseSignature = '';
   lastVictoryRecordedSignature = '';
   lastRoundEndsAtObserved = 0;
@@ -715,7 +1198,9 @@ function startLocalMatchFlow(gameId, activePlayers) {
 
 async function startOnlineMatchFlow() {
   const room = state.online.roomData;
-  if (!room || room.hostUid !== state.myUid) return;
+  if (!room || String(room.hostUid) !== String(state.myUid)) {
+    throw new Error('NOT_HOST');
+  }
 
   const players = Array.isArray(room.players) ? room.players : [];
   if (players.length < 2) {
@@ -723,6 +1208,8 @@ async function startOnlineMatchFlow() {
     return;
   }
 
+  cleanupAllMiniGames();
+  activeAnswerKey = null;
   lastPhaseSignature = '';
   lastVictoryRecordedSignature = '';
   lastRoundEndsAtObserved = 0;
@@ -749,6 +1236,8 @@ function handleOnlineRoomUpdate(roomData) {
   }
 
   if (state.match.active) {
+    cleanupAllMiniGames();
+    activeAnswerKey = null;
     clearMatchTimers();
     stopOverlayCountdown();
     hideStartCountdownOverlay();
@@ -766,6 +1255,8 @@ function handleOnlineRoomUpdate(roomData) {
 }
 
 function handleOnlineRoomRemoved(reason) {
+  cleanupAllMiniGames();
+  activeAnswerKey = null;
   clearMatchTimers();
   stopOverlayCountdown();
   hideStartCountdownOverlay();
@@ -776,44 +1267,95 @@ function handleOnlineRoomRemoved(reason) {
   lastRoundEndsAtObserved = 0;
 
   showScreen('lobby');
+  refreshUserPreviousActiveRooms((rooms) => renderOpenRoomsList(rooms));
+
   if (reason === 'kicked') {
     showFeedbackToast('میزبان شما را از اتاق خارج کرد', 'warning');
   } else {
-    showFeedbackToast('اتاق بسته شد', 'info');
+    showFeedbackToast('اتاق بسته شد یا زمان آن به پایان رسید', 'info');
   }
 }
 
 // ==================== اتصال رویدادهای هر ۶ بازی و کنترل‌های مسابقه ====================
 function bindAllGameplayEvents() {
-  // ۱. کوییز
-  bindQuizEvents(async ({ isCorrect, correctAnswer }) => {
+  bindQuizEvents(async ({ matchId, challengeId, chosenIndex }) => {
     if (state.match.isOnline && !isMyOnlineTurn()) return;
-    if (isCorrect) {
-      await handleCorrectTurnMove();
+    const actor = getCurrentTurnPlayer();
+    const challenge = state.match.currentChallenge;
+    if (!actor || !actor.alive || !challenge) return;
+    if (state.match.matchId !== matchId || challenge.challengeId !== challengeId) return;
+
+    const verdict = await verifyChallengeAnswer({
+      challenge,
+      payload: { chosenIndex }
+    });
+
+    if (
+      !state.match.active ||
+      state.match.phase !== 'playing' ||
+      state.match.matchId !== matchId ||
+      state.match.currentChallenge?.challengeId !== challengeId ||
+      getCurrentTurnPlayer()?.id !== actor.id ||
+      !getCurrentTurnPlayer()?.alive
+    ) {
+      return;
+    }
+
+    if (verdict.isCorrect) {
+      sfx.success();
+      haptic('success');
+      await handleCorrectTurnMove({
+        expectedMatchId: matchId,
+        expectedChallengeId: challengeId,
+        expectedActorId: actor.id
+      });
     } else {
+      sfx.error();
+      haptic('error');
+      renderQuizChallenge(challenge, {
+        locked: true,
+        selectedIndex: chosenIndex,
+        revealCorrectIndex: verdict.reveal?.correctIndex ?? null
+      });
       await handleEliminationMove({
+        playerId: actor.id,
+        expectedMatchId: matchId,
+        expectedChallengeId: challengeId,
+        requireActiveTurn: true,
+        eliminationType: 'gameplay',
         reason: 'پاسخ اشتباه!',
-        correctAnswer
+        correctAnswer: verdict.correctAnswer
       });
     }
   });
 
-  // ۲. کلمات
   bindWordsEvents({
-    onSuccess: async (cleanWord) => {
+    onSuccess: async (cleanWord, meta = {}) => {
       if (state.match.isOnline && !isMyOnlineTurn()) return;
-      await handleCorrectTurnMove({ acceptedWord: cleanWord });
+      const actor = getCurrentTurnPlayer();
+      if (!actor || !actor.alive) return;
+      await handleCorrectTurnMove({
+        acceptedWord: cleanWord,
+        expectedMatchId: meta.matchId || state.match.matchId,
+        expectedChallengeId: meta.challengeId || state.match.currentChallenge?.challengeId,
+        expectedActorId: actor.id
+      });
     },
-    onMistake: async ({ remainingLives, newRoundEndsAt }) => {
-      if (state.match.isOnline && isMyOnlineTurn()) {
-        const expectedRound = state.match.round;
-        const expectedCursor = state.match.turnCursor;
-        await commitOnlineMatchTransaction((remoteMatch) => {
+    onMistake: async ({ remainingLives, newRoundEndsAt, matchId, challengeId }) => {
+      if (!state.match.isOnline || !isMyOnlineTurn()) return true;
+      const expectedRound = state.match.round;
+      const expectedCursor = state.match.turnCursor;
+      const expectedSeq = state.match.turnSeq;
+      try {
+        const updated = await commitOnlineMatchTransaction((remoteMatch) => {
           if (
             !remoteMatch ||
             remoteMatch.phase !== 'playing' ||
+            String(remoteMatch.matchId) !== String(matchId) ||
+            String(remoteMatch.currentChallenge?.challengeId) !== String(challengeId) ||
             remoteMatch.round !== expectedRound ||
-            remoteMatch.turnCursor !== expectedCursor
+            remoteMatch.turnCursor !== expectedCursor ||
+            Number(remoteMatch.turnSeq || 0) !== Number(expectedSeq || 0)
           ) {
             return null;
           }
@@ -823,65 +1365,236 @@ function bindAllGameplayEvents() {
             roundEndsAt: newRoundEndsAt
           };
         });
+        return Boolean(updated);
+      } catch (err) {
+        showFeedbackToast('خطا در همگام‌سازی کسر جان کلمات', 'error');
+        return false;
       }
     },
-    onOutOfLives: async (reason) => {
+    onOutOfLives: async (reason, meta = {}) => {
       if (state.match.isOnline && !isMyOnlineTurn()) return;
+      const actor = getCurrentTurnPlayer();
+      if (!actor || !actor.alive) return;
+
       await handleEliminationMove({
+        playerId: actor.id,
+        expectedMatchId: meta.matchId || state.match.matchId,
+        expectedChallengeId: meta.challengeId || state.match.currentChallenge?.challengeId,
+        requireActiveTurn: true,
+        eliminationType: 'gameplay',
         reason: reason || 'تمام ۳ جان تمام شد!',
         correctAnswer: ''
       });
+    },
+    onUseHint: async (playerId, meta = {}) => {
+      if (!state.match.isOnline) return true;
+      try {
+        const updated = await commitOnlineMatchTransaction((remoteMatch) => {
+          if (
+            !remoteMatch ||
+            remoteMatch.phase !== 'playing' ||
+            String(remoteMatch.matchId) !== String(meta.matchId)
+          ) {
+            return null;
+          }
+          const nextPlayers = (remoteMatch.players || []).map((p) =>
+            String(p.id) === String(playerId) ? { ...p, hintUsed: true } : p
+          );
+          return {
+            ...remoteMatch,
+            players: nextPlayers
+          };
+        });
+        return Boolean(updated);
+      } catch (err) {
+        showFeedbackToast('خطا در ثبت استفاده از راهنما', 'error');
+        return false;
+      }
     }
   });
 
-  // ۳. ریاضی
-  bindMathEvents(async ({ isCorrect, correctAnswer }) => {
+  bindMathEvents(async ({ matchId, challengeId, userAnswer }) => {
     if (state.match.isOnline && !isMyOnlineTurn()) return;
-    if (isCorrect) {
-      await handleCorrectTurnMove();
+    const actor = getCurrentTurnPlayer();
+    const challenge = state.match.currentChallenge;
+    if (!actor || !actor.alive || !challenge) return;
+    if (state.match.matchId !== matchId || challenge.challengeId !== challengeId) return;
+
+    const verdict = await verifyChallengeAnswer({
+      challenge,
+      payload: { userAnswer }
+    });
+
+    if (
+      !state.match.active ||
+      state.match.phase !== 'playing' ||
+      state.match.matchId !== matchId ||
+      state.match.currentChallenge?.challengeId !== challengeId ||
+      getCurrentTurnPlayer()?.id !== actor.id ||
+      !getCurrentTurnPlayer()?.alive
+    ) {
+      return;
+    }
+
+    if (verdict.isCorrect) {
+      sfx.success();
+      haptic('success');
+      await handleCorrectTurnMove({
+        expectedMatchId: matchId,
+        expectedChallengeId: challengeId,
+        expectedActorId: actor.id
+      });
     } else {
+      sfx.error();
+      haptic('error');
       await handleEliminationMove({
+        playerId: actor.id,
+        expectedMatchId: matchId,
+        expectedChallengeId: challengeId,
+        requireActiveTurn: true,
+        eliminationType: 'gameplay',
         reason: 'پاسخ ریاضی اشتباه بود!',
-        correctAnswer
+        correctAnswer: verdict.correctAnswer
       });
     }
   });
 
-  // ۴. تله رنگ‌ها
-  bindStroopEvents(async ({ isCorrect, correctAnswer }) => {
+  bindStroopEvents(async ({ matchId, challengeId, chosenColorId }) => {
     if (state.match.isOnline && !isMyOnlineTurn()) return;
-    if (isCorrect) {
-      await handleCorrectTurnMove();
+    const actor = getCurrentTurnPlayer();
+    const challenge = state.match.currentChallenge;
+    if (!actor || !actor.alive || !challenge) return;
+    if (state.match.matchId !== matchId || challenge.challengeId !== challengeId) return;
+
+    const verdict = await verifyChallengeAnswer({
+      challenge,
+      payload: { chosenColorId }
+    });
+
+    if (
+      !state.match.active ||
+      state.match.phase !== 'playing' ||
+      state.match.matchId !== matchId ||
+      state.match.currentChallenge?.challengeId !== challengeId ||
+      getCurrentTurnPlayer()?.id !== actor.id ||
+      !getCurrentTurnPlayer()?.alive
+    ) {
+      return;
+    }
+
+    if (verdict.isCorrect) {
+      sfx.success();
+      haptic('success');
+      await handleCorrectTurnMove({
+        expectedMatchId: matchId,
+        expectedChallengeId: challengeId,
+        expectedActorId: actor.id
+      });
     } else {
+      sfx.error();
+      haptic('error');
       await handleEliminationMove({
+        playerId: actor.id,
+        expectedMatchId: matchId,
+        expectedChallengeId: challengeId,
+        requireActiveTurn: true,
+        eliminationType: 'gameplay',
         reason: 'رنگ اشتباه انتخاب شد!',
-        correctAnswer
+        correctAnswer: verdict.correctAnswer
       });
     }
   });
 
-  // ۵. جاسوس کلمات
-  bindSpyEvents(async ({ isCorrect, correctAnswer }) => {
+  bindSpyEvents(async ({ matchId, challengeId, chosenIndex }) => {
     if (state.match.isOnline && !isMyOnlineTurn()) return;
-    if (isCorrect) {
-      await handleCorrectTurnMove();
+    const actor = getCurrentTurnPlayer();
+    const challenge = state.match.currentChallenge;
+    if (!actor || !actor.alive || !challenge) return;
+    if (state.match.matchId !== matchId || challenge.challengeId !== challengeId) return;
+
+    const verdict = await verifyChallengeAnswer({
+      challenge,
+      payload: { chosenIndex }
+    });
+
+    if (
+      !state.match.active ||
+      state.match.phase !== 'playing' ||
+      state.match.matchId !== matchId ||
+      state.match.currentChallenge?.challengeId !== challengeId ||
+      getCurrentTurnPlayer()?.id !== actor.id ||
+      !getCurrentTurnPlayer()?.alive
+    ) {
+      return;
+    }
+
+    if (verdict.isCorrect) {
+      sfx.success();
+      haptic('success');
+      await handleCorrectTurnMove({
+        expectedMatchId: matchId,
+        expectedChallengeId: challengeId,
+        expectedActorId: actor.id
+      });
     } else {
+      sfx.error();
+      haptic('error');
+      renderSpyChallenge(challenge, {
+        locked: true,
+        selectedIndex: chosenIndex,
+        revealData: verdict.reveal || null
+      });
       await handleEliminationMove({
+        playerId: actor.id,
+        expectedMatchId: matchId,
+        expectedChallengeId: challengeId,
+        requireActiveTurn: true,
+        eliminationType: 'gameplay',
         reason: 'جاسوس را اشتباه حدس زدید!',
-        correctAnswer
+        correctAnswer: verdict.correctAnswer
       });
     }
   });
 
-  // ۶. الگو نوری
-  bindPatternEvents(async ({ isCorrect, correctAnswer }) => {
+  bindPatternEvents(async ({ matchId, challengeId, isCorrect, submittedSequence }) => {
     if (state.match.isOnline && !isMyOnlineTurn()) return;
-    if (isCorrect) {
-      await handleCorrectTurnMove();
+    const actor = getCurrentTurnPlayer();
+    const challenge = state.match.currentChallenge;
+    if (!actor || !actor.alive || !challenge) return;
+    if (state.match.matchId !== matchId || challenge.challengeId !== challengeId) return;
+
+    const verdict = await verifyChallengeAnswer({
+      challenge,
+      payload: { submittedSequence },
+      botDecision: { isCorrect }
+    });
+
+    if (
+      !state.match.active ||
+      state.match.phase !== 'playing' ||
+      state.match.matchId !== matchId ||
+      state.match.currentChallenge?.challengeId !== challengeId ||
+      getCurrentTurnPlayer()?.id !== actor.id ||
+      !getCurrentTurnPlayer()?.alive
+    ) {
+      return;
+    }
+
+    if (verdict.isCorrect) {
+      await handleCorrectTurnMove({
+        expectedMatchId: matchId,
+        expectedChallengeId: challengeId,
+        expectedActorId: actor.id
+      });
     } else {
       await handleEliminationMove({
+        playerId: actor.id,
+        expectedMatchId: matchId,
+        expectedChallengeId: challengeId,
+        requireActiveTurn: true,
+        eliminationType: 'gameplay',
         reason: 'ترتیب الگو اشتباه بود!',
-        correctAnswer
+        correctAnswer: verdict.correctAnswer
       });
     }
   });
@@ -909,6 +1622,8 @@ function bindAllGameplayEvents() {
           ? 'با خروج از بازی، از دور رقابت این دست حذف می‌شوید و بازی بقیه ادامه می‌یابد.'
           : 'مسابقه فعلی متوقف می‌شود.',
         onConfirm: async () => {
+          cleanupAllMiniGames();
+          activeAnswerKey = null;
           clearMatchTimers();
           stopOverlayCountdown();
           hideStartCountdownOverlay();
@@ -919,9 +1634,14 @@ function bindAllGameplayEvents() {
           lastRoundEndsAtObserved = 0;
 
           if (state.online.roomCode) {
-            await leaveOnlineRoom();
+            try {
+              await leaveOnlineRoom();
+            } catch (err) {
+              showFeedbackToast('خطا در اطلاع خروج به سرور', 'error');
+            }
           }
           showScreen('lobby');
+          refreshUserPreviousActiveRooms((rooms) => renderOpenRoomsList(rooms));
         }
       });
     },
@@ -934,26 +1654,29 @@ function bindAllGameplayEvents() {
         title: 'ریست امتیازات',
         desc: 'امتیاز همه بازیکنان صفر می‌شود.',
         onConfirm: async () => {
-          if (state.match.isOnline) {
-            await resetOnlineRoomScores();
-          } else {
-            resetLocalSessionScores();
-            renderLocalPlayersSetup();
+          try {
+            if (state.match.isOnline) {
+              await resetOnlineRoomScores();
+            } else {
+              resetLocalSessionScores();
+              renderLocalPlayersSetup();
+            }
+            if (state.match.victoryResults?.standings) {
+              state.match.victoryResults.standings.forEach((s) => {
+                s.sessionScore = 0;
+              });
+              showVictoryScreen({ endsAt: state.match.countdownEndsAt });
+            }
+            showFeedbackToast('امتیازات صفر شد', 'info');
+          } catch (err) {
+            showFeedbackToast('خطا در ریست امتیازات', 'error');
           }
-          if (state.match.victoryResults?.standings) {
-            state.match.victoryResults.standings.forEach((s) => {
-              s.sessionScore = 0;
-            });
-            showVictoryScreen({ endsAt: state.match.countdownEndsAt });
-          }
-          showFeedbackToast('امتیازات صفر شد', 'info');
         }
       });
     }
   });
 }
 
-// ==================== مدیریت دکمه بازگشت بومی تلگرام (tg.BackButton) ====================
 function handleTelegramBackNavigation() {
   if (isAnyModalOpen()) {
     closeAllModals();
@@ -970,7 +1693,20 @@ function handleTelegramBackNavigation() {
   }
 }
 
-// ==================== نقطه شروع و راه‌اندازی کامل برنامه ====================
+function showJoinErrorToast(err) {
+  const code = String(err?.message || err?.code || '');
+  const msgMap = {
+    ROOM_NOT_FOUND: 'اتاقی با این کد پیدا نشد!',
+    ROOM_EXPIRED: 'این اتاق به دلیل عدم فعالیت بیش از ۳۰ دقیقه بسته شده است',
+    ROOM_ALREADY_STARTED: 'بازی این اتاق قبلاً شروع شده است!',
+    ROOM_FULL: 'ظرفیت اتاق تکمیل است!',
+    INVALID_CODE: 'کد اتاق معتبر نیست (۴ تا ۸ کاراکتر انگلیسی/عدد)',
+    OPERATION_IN_PROGRESS: 'درخواست قبلی در حال انجام است؛ چند لحظه صبر کنید',
+    FIREBASE_NOT_READY: 'اتصال آنلاین برقرار نشد؛ لطفاً اینترنت را بررسی کرده و دوباره تلاش کنید'
+  };
+  showFeedbackToast(msgMap[code] || `خطا در ورود به اتاق (${code})`, 'error');
+}
+
 async function bootstrapApp() {
   window.__ARENA_BOOTED__ = true;
 
@@ -1011,7 +1747,10 @@ async function bootstrapApp() {
             renderOnlineRoomView(state.online.roomData);
           }
         } catch (err) {
-          showFeedbackToast('خطا در ساخت اتاق آنلاین', 'error');
+          const code = String(err?.message || '');
+          if (code !== 'OPERATION_IN_PROGRESS') {
+            showFeedbackToast('خطا در ساخت اتاق آنلاین؛ دوباره تلاش کنید', 'error');
+          }
         }
       },
       onJoinRoom: async (code) => {
@@ -1022,13 +1761,12 @@ async function bootstrapApp() {
             renderOnlineRoomView(state.online.roomData);
           }
         } catch (err) {
-          const msgMap = {
-            ROOM_NOT_FOUND: 'اتاقی با این کد پیدا نشد!',
-            ROOM_ALREADY_STARTED: 'بازی این اتاق قبلاً شروع شده است!',
-            ROOM_FULL: 'ظرفیت اتاق تکمیل است!',
-            INVALID_CODE: 'کد اتاق معتبر نیست!'
-          };
-          showFeedbackToast(msgMap[err?.message] || 'خطا در ورود به اتاق', 'error');
+          const codeErr = String(err?.message || '');
+          if (['ROOM_NOT_FOUND', 'ROOM_EXPIRED', 'ROOM_ALREADY_STARTED'].includes(codeErr)) {
+            removeUserVisitedRoom(code);
+            refreshUserPreviousActiveRooms((rooms) => renderOpenRoomsList(rooms));
+          }
+          showJoinErrorToast(err);
         }
       },
       onStartLocalGame: (gameId, activePlayers) => {
@@ -1051,35 +1789,46 @@ async function bootstrapApp() {
     hideSplashScreen();
   }
 
-  // اتصال آنلاین به Firebase در پس‌زمینه
   try {
     const fbOk = await initFirebase();
-    if (fbOk) {
-      subscribeOpenRooms((rooms) => {
-        renderOpenRoomsList(rooms);
-      });
+    if (!fbOk) return;
 
-      const payload = parseStartPayload();
-      if (payload?.type === 'room' && payload.roomCode) {
-        try {
-          await joinOnlineRoom(payload.roomCode);
-          showScreen('online_room');
-          if (state.online.roomData) {
-            renderOnlineRoomView(state.online.roomData);
-          }
-          showFeedbackToast(`وارد اتاق ${payload.roomCode} شدید!`, 'success');
-        } catch (err) {
-          const msgMap = {
-            ROOM_NOT_FOUND: 'این اتاق بسته شده یا وجود ندارد',
-            ROOM_ALREADY_STARTED: 'بازی این اتاق شروع شده است',
-            ROOM_FULL: 'ظرفیت اتاق تکمیل است'
-          };
-          showFeedbackToast(msgMap[err?.message] || 'ورود خودکار به اتاق ناموفق بود', 'warning');
+    const payload = parseStartPayload();
+
+    if (payload?.type === 'room' && payload.roomCode) {
+      showFeedbackToast(`در حال ورود به اتاق ${payload.roomCode}...`, 'info');
+      try {
+        await joinOnlineRoom(payload.roomCode);
+        showScreen('online_room');
+        if (state.online.roomData) {
+          renderOnlineRoomView(state.online.roomData);
         }
+        showFeedbackToast(`وارد اتاق ${payload.roomCode} شدید!`, 'success');
+        return;
+      } catch (err) {
+        removeUserVisitedRoom(payload.roomCode);
+        showJoinErrorToast(err);
       }
     }
+
+    const activeSessionCode = getActiveSessionRoomCode();
+    if (activeSessionCode) {
+      try {
+        await joinOnlineRoom(activeSessionCode, { isAutoResume: true });
+        if (state.online.roomData) {
+          handleOnlineRoomUpdate(state.online.roomData);
+        }
+        return;
+      } catch (e) {
+        removeUserVisitedRoom(activeSessionCode);
+      }
+    }
+
+    await refreshUserPreviousActiveRooms((rooms) => {
+      renderOpenRoomsList(rooms);
+    });
   } catch (fbErr) {
-    console.error('Firebase init error:', fbErr);
+    console.error('Firebase bootstrap flow error:', fbErr);
   }
 }
 

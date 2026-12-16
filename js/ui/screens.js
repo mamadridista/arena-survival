@@ -1,4 +1,4 @@
-// ==================== مدیریت صفحات لابی، انتخاب بین ۶ بازی، تنظیم بازیکنان تک‌گوشی و اتاق‌های باز ====================
+// ==================== مدیریت صفحات لابی، انتخاب بین ۶ بازی، تنظیم بازیکنان تک‌گوشی و اتاق‌های اخیر کاربر ====================
 import {
   AVATARS,
   GAME_MODES,
@@ -79,7 +79,7 @@ export function showFeedbackToast(text, type = 'info') {
 
   toastTimerId = setTimeout(() => {
     toast.classList.add('hidden');
-  }, 2100);
+  }, 2400);
 }
 
 // ==================== تغییر تب آنلاین / آفلاین در لابی ====================
@@ -128,7 +128,7 @@ export function setLobbySelectedGame(gameId) {
   });
 
   const createLabel = document.getElementById('create-room-btn-label');
-  if (createLabel) {
+  if (createLabel && !state.online.inFlightOps.creating) {
     createLabel.textContent = `ساخت اتاق ${gameMeta.name}`;
   }
 
@@ -206,7 +206,7 @@ export function renderLocalPlayersSetup() {
     .join('');
 }
 
-// ==================== رندر لیست اتاق‌های باز آنلاین در لابی ====================
+// ==================== رندر فقط اتاق‌های فعال و قبلی خود کاربر در لابی ====================
 export function renderOpenRoomsList(rooms = []) {
   const wrapper = document.getElementById('open-rooms-wrapper');
   const listEl = document.getElementById('open-rooms-list');
@@ -218,24 +218,49 @@ export function renderOpenRoomsList(rooms = []) {
     return;
   }
 
+  const headerTitle = wrapper.querySelector('div');
+  if (headerTitle) {
+    headerTitle.textContent = 'اتاق‌های فعال اخیر شما';
+  }
+
   wrapper.classList.remove('hidden');
   listEl.innerHTML = rooms
     .map((r) => {
       const gameMeta = GAME_MODES[r.game] || GAME_MODES.quiz;
+      const statusText = r.status === 'playing' ? 'در حال بازی' : 'منتظر شروع';
       return `
         <button type="button" data-join-code="${escapeHtml(r.code)}" class="w-full flex items-center justify-between gap-2 rounded-xl bg-slate-950/90 hover:bg-slate-900 border border-slate-800 hover:border-cyan-400/50 px-3 py-2 text-right transition active:scale-[0.99]">
           <div class="flex items-center gap-2 min-w-0">
             <span class="text-base shrink-0">${gameMeta.icon}</span>
             <div class="min-w-0">
-              <div class="text-xs font-black text-white truncate">${escapeHtml(r.hostName)}</div>
-              <div class="text-[10px] font-bold text-slate-400">${gameMeta.name} • ${toPersianDigits(r.playersCount)}/${toPersianDigits(r.maxPlayers)} نفر</div>
+              <div class="text-xs font-black text-white truncate">اتاق ${escapeHtml(r.hostName)}</div>
+              <div class="text-[10px] font-bold text-slate-400">${gameMeta.name} • ${statusText} (${toPersianDigits(r.playersCount)}/${toPersianDigits(r.maxPlayers)} نفر)</div>
             </div>
           </div>
-          <span dir="ltr" class="px-2.5 py-1 rounded-lg bg-cyan-500/15 border border-cyan-400/35 text-xs font-black text-cyan-300 tracking-wider shrink-0">${escapeHtml(r.code)}</span>
+          <span dir="ltr" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-xs font-black text-emerald-300 tracking-wider shrink-0">بازگشت (${escapeHtml(r.code)})</span>
         </button>
       `;
     })
     .join('');
+}
+
+// ==================== مدیریت حالت Loading دکمه‌های ساخت و ورود به اتاق ====================
+export function setLobbyJoinLoading(isLoading) {
+  const joinBtn = document.getElementById('join-room-btn');
+  const codeInput = document.getElementById('join-room-code-input');
+  const recentBtns = document.querySelectorAll('#open-rooms-list button[data-join-code]');
+
+  if (joinBtn) {
+    joinBtn.disabled = isLoading || state.connection.status !== 'connected';
+    joinBtn.textContent = isLoading ? '⏳ ...' : 'ورود';
+  }
+  if (codeInput) {
+    codeInput.disabled = isLoading;
+  }
+  recentBtns.forEach((b) => {
+    b.disabled = isLoading;
+    b.classList.toggle('opacity-50', isLoading);
+  });
 }
 
 // ==================== اتصال تمام رویدادهای صفحه لابی ====================
@@ -285,44 +310,67 @@ export function bindLobbyEvents({ onCreateRoom, onJoinRoom, onStartLocalGame } =
     saveProfileToStorage();
   });
 
+  // ساخت اتاق با Loading و قفل جلوگیری از کلیک تکراری
   document.getElementById('create-room-btn')?.addEventListener('click', async () => {
     const btn = document.getElementById('create-room-btn');
-    if (!btn || btn.disabled) return;
+    const label = document.getElementById('create-room-btn-label');
+    if (!btn || btn.disabled || state.online.inFlightOps.creating) return;
+
     sfx.click();
     haptic('medium');
     btn.disabled = true;
+    if (label) label.textContent = '⏳ در حال ساخت اتاق...';
+
     try {
       if (lobbyHandlers.onCreateRoom) {
         await lobbyHandlers.onCreateRoom(state.lobby.selectedGame);
       }
     } finally {
-      btn.disabled = false;
+      btn.disabled = state.connection.status !== 'connected';
+      const gameMeta = GAME_MODES[state.lobby.selectedGame] || GAME_MODES.quiz;
+      if (label) label.textContent = `ساخت اتاق ${gameMeta.name}`;
     }
   });
 
+  // ورود به اتاق با کد و غیرفعال کردن دکمه در حین درخواست
   document.getElementById('join-room-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (state.online.inFlightOps.joining) return;
+
     const input = document.getElementById('join-room-code-input');
     const code = String(input?.value || '').trim().toUpperCase();
-    if (code.length < 4) {
-      showFeedbackToast('کد اتاق معتبر نیست', 'warning');
+    if (!/^[A-Z0-9]{4,8}$/.test(code)) {
+      showFeedbackToast('کد اتاق باید ۴ تا ۸ کاراکتر انگلیسی/عدد باشد', 'warning');
       return;
     }
+
     sfx.click();
     haptic('medium');
-    if (lobbyHandlers.onJoinRoom) {
-      await lobbyHandlers.onJoinRoom(code);
+    setLobbyJoinLoading(true);
+    try {
+      if (lobbyHandlers.onJoinRoom) {
+        await lobbyHandlers.onJoinRoom(code);
+      }
+    } finally {
+      setLobbyJoinLoading(false);
     }
   });
 
+  // ورود مجدد به اتاق‌های فعال اخیر خود کاربر
   document.getElementById('open-rooms-list')?.addEventListener('click', async (e) => {
     const btn = e.target.closest('button[data-join-code]');
-    if (!btn) return;
+    if (!btn || btn.disabled || state.online.inFlightOps.joining) return;
+
     const code = btn.dataset.joinCode;
     sfx.click();
     haptic('medium');
-    if (lobbyHandlers.onJoinRoom) {
-      await lobbyHandlers.onJoinRoom(code);
+    setLobbyJoinLoading(true);
+    try {
+      if (lobbyHandlers.onJoinRoom) {
+        await lobbyHandlers.onJoinRoom(code);
+      }
+    } finally {
+      setLobbyJoinLoading(false);
     }
   });
 

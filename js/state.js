@@ -1,10 +1,11 @@
-// ==================== وضعیت متمرکز برنامه، بازیکنان، اتاق آنلاین و مسابقه ====================
+// ==================== وضعیت متمرکز برنامه، شناسه‌های یکتای Match/Challenge و ماشین وضعیت اتصال ====================
 import {
   AVATARS,
   BOT_NAMES,
   MIN_PLAYERS,
   MAX_PLAYERS,
   DEFAULT_PLAYERS_COUNT,
+  DEFAULT_BOT_DIFFICULTY,
   WORD_MAX_LIVES,
   STORAGE_KEYS
 } from './config.js';
@@ -54,6 +55,7 @@ function createDefaultLocalPlayers() {
       name: defaultName,
       avatar: defaultAvatar,
       isBot: idx >= 2,
+      botDifficulty: DEFAULT_BOT_DIFFICULTY,
       sessionScore: Math.max(0, Number(savedScores[id] || 0))
     };
   });
@@ -72,7 +74,17 @@ export const state = {
   tg: {
     instance: null,
     isTelegram: false,
-    user: null
+    user: null,
+    initDataRaw: ''
+  },
+
+  connection: {
+    status: 'initializing',
+    authReady: false,
+    firestoreVerified: false,
+    lastError: null,
+    reconnectAttempt: 0,
+    isReconnecting: false
   },
 
   fb: {
@@ -85,42 +97,69 @@ export const state = {
   },
 
   lobby: {
-    playMode: 'online', // 'online' | 'local'
+    playMode: 'online',
     selectedGame: 'quiz',
-    localPlayersCount: DEFAULT_PLAYERS_COUNT
+    localPlayersCount: DEFAULT_PLAYERS_COUNT,
+    botDifficulty: DEFAULT_BOT_DIFFICULTY
   },
 
   localSetupPlayers: createDefaultLocalPlayers(),
 
   online: {
     roomCode: null,
+    roomGeneration: 0,
     roomData: null,
+    presenceMap: {},
     isHost: false,
+    inFlightOps: {
+      creating: false,
+      joining: false,
+      leaving: false,
+      starting: false,
+      togglingReady: false
+    },
     unsubRoom: null,
+    unsubPresence: null,
     unsubOpenRooms: null,
     unsubLeaderboard: null
   },
 
   match: {
+    matchId: '',         // شناسه یکتای هر مسابقه برای جلوگیری از تداخل عملیات قدیمی و ثبت چندباره امتیاز
     active: false,
     isOnline: false,
     game: 'quiz',
-    phase: 'idle', // 'idle' | 'starting' | 'playing' | 'round_end' | 'victory'
+    phase: 'idle',       // 'idle' | 'starting' | 'playing' | 'round_end' | 'victory'
     round: 1,
+    turnSeq: 0,
     players: [],
     turnOrder: [],
     turnCursor: 0,
     roundEndsAt: 0,
     countdownEndsAt: 0,
-    currentChallenge: null,
+    currentChallenge: null,   // فقط داده‌های عمومی چالش (بدون افشای پاسخ در حالت آنلاین)
+    localAnswerKey: null,     // کلید پاسخ محلی (در حالت آفلاین یا در حافظه سازنده چالش)
     usedQuizIndices: [],
+    lastQuizCategory: '',     // ذخیره آخرین دسته کوییز در Match State مشترک
+    usedSpyIndices: [],       // ذخیره معماهای مصرف‌شده جاسوس در Match State مشترک
+    lastStroopSignature: '',  // ذخیره آخرین ترکیب رنگ برای جلوگیری از تکرار
     usedWords: [],
     wordChain: [],
     wordLives: WORD_MAX_LIVES,
+    mathStep: 0,              // شمارنده پیوسته دشواری ریاضی مستقل از تعداد بازیکنان
     mathLevel: 1,
     mathInput: '',
     lastElimination: null,
     victoryResults: null
+  },
+
+  // آمار اندازه‌گیری تعادل بازی‌ها (Stroop و غیره)
+  telemetry: {
+    stroopStats: {
+      ink: { attempts: 0, correct: 0, totalTimeMs: 0 },
+      meaning: { attempts: 0, correct: 0, totalTimeMs: 0 },
+      dots: { attempts: 0, correct: 0, totalTimeMs: 0 }
+    }
   },
 
   leaderboard: {
@@ -133,6 +172,7 @@ export const state = {
   dataCache: {
     quizBank: [],
     quizLoadedParts: {},
+    quizFailedParts: {},
     wordsDict: null
   },
 
@@ -140,7 +180,8 @@ export const state = {
     bombInterval: null,
     overlayInterval: null,
     botTimeout: null,
-    heartbeatInterval: null
+    heartbeatInterval: null,
+    reconnectTimeout: null
   }
 };
 
@@ -169,7 +210,10 @@ export function saveLocalScoresToStorage() {
 
 // ==================== تنظیم تعداد بازیکنان حالت تک‌گوشی ====================
 export function setLocalPlayersCount(newCount) {
-  const clamped = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, Number(newCount) || DEFAULT_PLAYERS_COUNT));
+  const clamped = Math.max(
+    MIN_PLAYERS,
+    Math.min(MAX_PLAYERS, Number(newCount) || DEFAULT_PLAYERS_COUNT)
+  );
   state.lobby.localPlayersCount = clamped;
   return clamped;
 }
@@ -184,23 +228,23 @@ export function getCurrentTurnPlayer() {
   const cursor = Number(state.match.turnCursor || 0);
   const targetId = order[cursor];
   if (!targetId) {
-    return getAlivePlayers()[0] || null;
+    return null;
   }
-  return (state.match.players || []).find((p) => p.id === targetId) || getAlivePlayers()[0] || null;
+  return (state.match.players || []).find((p) => String(p.id) === String(targetId)) || null;
 }
 
 export function isMyOnlineTurn() {
   if (!state.match.isOnline) return true;
   const current = getCurrentTurnPlayer();
-  if (!current || current.isBot) return false;
+  if (!current || current.isBot || !current.alive) return false;
   return String(current.uid || current.id) === String(state.myUid);
 }
 
 export function amIOnlineHost() {
   if (!state.match.isOnline) return true;
   return Boolean(
-    state.online.isHost ||
-      (state.online.roomData && String(state.online.roomData.hostUid) === String(state.myUid))
+    state.online.roomData &&
+      String(state.online.roomData.hostUid) === String(state.myUid)
   );
 }
 
@@ -222,20 +266,27 @@ export function clearMatchTimers() {
 export function resetMatchState() {
   clearMatchTimers();
   Object.assign(state.match, {
+    matchId: '',
     active: false,
     isOnline: false,
     phase: 'idle',
     round: 1,
+    turnSeq: 0,
     players: [],
     turnOrder: [],
     turnCursor: 0,
     roundEndsAt: 0,
     countdownEndsAt: 0,
     currentChallenge: null,
+    localAnswerKey: null,
     usedQuizIndices: [],
+    lastQuizCategory: '',
+    usedSpyIndices: [],
+    lastStroopSignature: '',
     usedWords: [],
     wordChain: [],
     wordLives: WORD_MAX_LIVES,
+    mathStep: 0,
     mathLevel: 1,
     mathInput: '',
     lastElimination: null,

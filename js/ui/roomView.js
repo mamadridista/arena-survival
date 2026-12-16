@@ -1,16 +1,17 @@
-// ==================== رندر اتاق انتظار آنلاین: آماده‌باش، ویرایش پروفایل داخل اتاق، وضعیت اتصال، اخراج و مدیریت میزبان ====================
+// ==================== رندر اتاق انتظار آنلاین: Presence مستقل، Loading عملیات و گزارش خطای واقعی ====================
 import {
   AVATARS,
   GAME_MODES,
   MAX_PLAYERS,
   RECONNECT_GRACE_MS,
-  OFFLINE_TIMEOUT_MS,
+  HOST_OFFLINE_GRACE_MS,
   toPersianDigits,
   escapeHtml
 } from '../config.js';
 import { state } from '../state.js';
 import { getSyncedNow } from '../core/timer.js';
 import {
+  getMemberLastSeenMs,
   leaveOnlineRoom,
   deleteOnlineRoomByHost,
   kickPlayerFromRoom,
@@ -41,15 +42,14 @@ export function renderOnlineRoomView(roomData) {
   const room = roomData || state.online.roomData;
   if (!room) return;
 
-  const isHost = room.hostUid === state.myUid;
+  const isHost = String(room.hostUid) === String(state.myUid);
   state.online.isHost = isHost;
 
   const players = Array.isArray(room.players) ? room.players : [];
-  const me = players.find((p) => p.uid === state.myUid) || null;
+  const me = players.find((p) => String(p.uid) === String(state.myUid)) || null;
   const gameMeta = GAME_MODES[room.game] || GAME_MODES.quiz;
   const now = getSyncedNow();
 
-  // نمایش پیام رویدادهای اتاق (ورود، خروج، انتقال میزبانی، اخراج)
   if (room.roomNotice && room.roomNotice.text && Number(room.roomNotice.at || 0) > lastSeenRoomNoticeAt) {
     lastSeenRoomNoticeAt = Number(room.roomNotice.at);
     showFeedbackToast(room.roomNotice.text, 'info');
@@ -64,7 +64,7 @@ export function renderOnlineRoomView(roomData) {
     deleteBtn.classList.toggle('hidden', !isHost);
   }
 
-  // ۲. انتخاب بازی (میزبان می‌تواند از بین ۶ بازی انتخاب کند)
+  // ۲. انتخاب بازی (میزبان) یا نمایش بازی فعلی (مهمان)
   const hostPicker = document.getElementById('room-host-game-picker');
   const guestBadge = document.getElementById('room-game-badge');
 
@@ -92,7 +92,7 @@ export function renderOnlineRoomView(roomData) {
     }
   }
 
-  // ۳. نوار پروفایل سریع داخل اتاق (تغییر آواتار و اسم بدون برگشت به لابی)
+  // ۳. نوار پروفایل سریع داخل اتاق
   const roomMyAvatarBtn = document.getElementById('room-my-avatar-btn');
   const roomMyNameInput = document.getElementById('room-my-name-input');
   if (roomMyAvatarBtn) {
@@ -102,7 +102,7 @@ export function renderOnlineRoomView(roomData) {
     roomMyNameInput.value = (me && me.name) || state.myName || '';
   }
 
-  // ۴. شمارنده اعضا و دکمه ریست امتیازات (فقط میزبان)
+  // ۴. شمارنده اعضا و دکمه ریست امتیازات
   const countEl = document.getElementById('room-players-count');
   const readyHumansCount = players.filter((p) => !p.isBot && (p.isHost || p.isReady)).length;
   const totalHumansCount = players.filter((p) => !p.isBot).length;
@@ -122,23 +122,28 @@ export function renderOnlineRoomView(roomData) {
     resetScoresBtn.classList.toggle('hidden', !isHost || !hasAnyScore);
   }
 
-  // ۵. رندر لیست بازیکنان اتاق + وضعیت آنلاین + آماده‌باش + امتیاز تجمعی (همیشه با عدد ۰ برای بدون امتیازها) + اخراج
+  // ۵. رندر لیست بازیکنان اتاق با وضعیت Presence مستقل
   const listEl = document.getElementById('online-room-players-list');
   if (listEl) {
     listEl.innerHTML = players
       .map((p) => {
-        const isMe = p.uid === state.myUid;
-        const memberIsHost = p.uid === room.hostUid;
+        const isMe = String(p.uid) === String(state.myUid);
+        const memberIsHost = String(p.uid) === String(room.hostUid);
         const score = Math.max(0, Number(p.sessionScore || 0));
-        const lastSeen = Number(p.lastSeen || now);
-        const ageMs = Math.max(0, now - lastSeen);
+        const presData = state.online.presenceMap?.[String(p.uid)] || null;
+        const lastSeen = getMemberLastSeenMs(p, now);
+        const ageMs = lastSeen > 0 ? Math.max(0, now - lastSeen) : 0;
 
-        // تشخیص وضعیت اتصال زنده
         let connBadgeHtml = '';
         if (!p.isBot) {
           if (ageMs <= RECONNECT_GRACE_MS) {
-            connBadgeHtml = '<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0" title="آنلاین"></span>';
-          } else if (ageMs <= OFFLINE_TIMEOUT_MS) {
+            if (presData?.status === 'background') {
+              connBadgeHtml =
+                '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300" title="در پس‌زمینه تلگرام">🌙 پس‌زمینه</span>';
+            } else {
+              connBadgeHtml = '<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0" title="آنلاین"></span>';
+            }
+          } else if (ageMs <= HOST_OFFLINE_GRACE_MS) {
             connBadgeHtml =
               '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 animate-pulse">🟡 اتصال مجدد...</span>';
           } else {
@@ -147,7 +152,6 @@ export function renderOnlineRoomView(roomData) {
           }
         }
 
-        // نشان نقش و وضعیت آماده‌باش
         let roleBadge = '';
         if (memberIsHost) {
           roleBadge = '<span class="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300">👑 میزبان</span>';
@@ -159,7 +163,6 @@ export function renderOnlineRoomView(roomData) {
           roleBadge = '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400">⏳ در انتظار</span>';
         }
 
-        // نمایش همیشگی امتیاز حتی وقتی ۰ است
         const scoreBadge =
           score > 0
             ? `<span class="text-[11px] font-black px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">${toPersianDigits(score)} امتیاز</span>`
@@ -175,9 +178,7 @@ export function renderOnlineRoomView(roomData) {
         return `
           <div class="flex items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 ${rowBorder}">
             <div class="flex items-center gap-2.5 min-w-0">
-              <div class="relative shrink-0">
-                <span class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-xl">${escapeHtml(p.avatar || '🦁')}</span>
-              </div>
+              <span class="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-xl shrink-0">${escapeHtml(p.avatar || '🦁')}</span>
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   ${connBadgeHtml}
@@ -194,7 +195,7 @@ export function renderOnlineRoomView(roomData) {
       .join('');
   }
 
-  // ۶. کنترل‌های پایین صفحه (میزبان: افزودن ربات + شروع بازی | مهمان: دکمه آماده‌باش + پیام انتظار)
+  // ۶. کنترل‌های پایین صفحه
   const hostControls = document.getElementById('room-host-controls');
   const guestWaiting = document.getElementById('room-guest-waiting-msg');
   const addBotBtn = document.getElementById('room-add-bot-btn');
@@ -212,12 +213,14 @@ export function renderOnlineRoomView(roomData) {
         addBotBtn.classList.toggle('opacity-40', isFull);
       }
 
-      if (startGameBtn) {
-        const canStart = players.length >= 2;
+      if (startGameBtn && !state.online.inFlightOps.starting) {
+        const canStart = players.length >= 2 && state.connection.status === 'connected';
         startGameBtn.disabled = !canStart;
         const unreadyCount = players.filter((p) => !p.isBot && !p.isHost && !p.isReady).length;
-        if (!canStart) {
+        if (players.length < 2) {
           startGameBtn.textContent = 'حداقل ۲ بازیکن لازم است';
+        } else if (state.connection.status !== 'connected') {
+          startGameBtn.textContent = '🟡 در حال اتصال به سرور...';
         } else if (unreadyCount > 0) {
           startGameBtn.textContent = `🚀 شروع بازی (${toPersianDigits(unreadyCount)} نفر هنوز آماده نیست)`;
         } else {
@@ -228,24 +231,24 @@ export function renderOnlineRoomView(roomData) {
       hostControls.classList.add('hidden');
       guestWaiting.classList.remove('hidden');
 
-      if (guestReadyBtn && me) {
+      if (guestReadyBtn && me && !state.online.inFlightOps.togglingReady) {
         const amIReady = Boolean(me.isReady);
+        guestReadyBtn.disabled = state.connection.status !== 'connected';
         guestReadyBtn.textContent = amIReady ? '✅ آماده‌ام (لغو آمادگی)' : '✋ اعلام آمادگی';
         guestReadyBtn.className = amIReady
-          ? 'w-full py-3.5 px-4 rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 text-emerald-200 font-black text-sm transition active:scale-[0.98]'
-          : 'w-full py-3.5 px-4 rounded-2xl bg-gradient-to-l from-emerald-500 to-cyan-500 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 transition active:scale-[0.98]';
+          ? 'w-full py-3.5 px-4 rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 text-emerald-200 font-black text-sm transition active:scale-[0.98] disabled:opacity-50'
+          : 'w-full py-3.5 px-4 rounded-2xl bg-gradient-to-l from-emerald-500 to-cyan-500 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 transition active:scale-[0.98] disabled:opacity-50';
       }
     }
   }
 }
 
-// ==================== اتصال رویدادهای اتاق انتظار آنلاین ====================
+// ==================== اتصال رویدادهای اتاق انتظار آنلاین با گزارش خطا و Loading ====================
 export function bindRoomViewEvents({ onStartOnlineMatch, onConfirm } = {}) {
   roomHandlers.onStartOnlineMatch =
     typeof onStartOnlineMatch === 'function' ? onStartOnlineMatch : null;
   roomHandlers.onConfirm = typeof onConfirm === 'function' ? onConfirm : null;
 
-  // کپی کد اتاق
   document.getElementById('room-copy-code-btn')?.addEventListener('click', async () => {
     const code = state.online.roomCode || '';
     if (!code) return;
@@ -255,7 +258,6 @@ export function bindRoomViewEvents({ onStartOnlineMatch, onConfirm } = {}) {
     if (ok) showFeedbackToast(`کد اتاق ${code} کپی شد`, 'info');
   });
 
-  // کپی لینک ورود مستقیم به اتاق
   document.getElementById('room-copy-link-btn')?.addEventListener('click', async () => {
     const code = state.online.roomCode || '';
     if (!code) return;
@@ -266,7 +268,6 @@ export function bindRoomViewEvents({ onStartOnlineMatch, onConfirm } = {}) {
     if (ok) showFeedbackToast('لینک ورود مستقیم به اتاق کپی شد', 'info');
   });
 
-  // اشتراک‌گذاری مستقیم اتاق در گروه تلگرام
   document.getElementById('room-share-tg-btn')?.addEventListener('click', () => {
     const room = state.online.roomData;
     const code = state.online.roomCode || room?.code;
@@ -277,30 +278,50 @@ export function bindRoomViewEvents({ onStartOnlineMatch, onConfirm } = {}) {
     shareRoomToTelegram(code, gameName);
   });
 
-  // تغییر آواتار داخل اتاق
   document.getElementById('room-my-avatar-btn')?.addEventListener('click', async () => {
     const curIdx = AVATARS.indexOf(state.myAvatar);
     const nextAvatar = AVATARS[(curIdx + 1) % AVATARS.length];
     sfx.click();
     haptic('light');
-    await updateMyProfileInRoom({ avatar: nextAvatar });
+    try {
+      await updateMyProfileInRoom({ avatar: nextAvatar });
+    } catch (err) {
+      showFeedbackToast('خطا در تغییر آواتار', 'error');
+    }
   });
 
-  // تغییر نام داخل اتاق (هنگام تایپ با تأخیر کوتاه ذخیره می‌شود)
   let roomNameSaveTimer = null;
   document.getElementById('room-my-name-input')?.addEventListener('input', (e) => {
     clearTimeout(roomNameSaveTimer);
     const val = e.target.value;
-    roomNameSaveTimer = setTimeout(() => {
-      updateMyProfileInRoom({ name: val });
+    roomNameSaveTimer = setTimeout(async () => {
+      try {
+        await updateMyProfileInRoom({ name: val });
+      } catch (err) {
+        showFeedbackToast('خطا در ذخیره نام جدید', 'error');
+      }
     }, 450);
   });
 
-  // دکمه اعلام آمادگی مهمان
+  // دکمه اعلام آمادگی مهمان با Loading و اعلام خطا
   document.getElementById('room-guest-ready-btn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('room-guest-ready-btn');
+    if (!btn || btn.disabled) return;
     sfx.click();
     haptic('medium');
-    await togglePlayerReadyInRoom();
+
+    const prevText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ در حال ثبت وضعیت...';
+    try {
+      await togglePlayerReadyInRoom();
+    } catch (err) {
+      showFeedbackToast('خطا در تغییر وضعیت آمادگی؛ دوباره تلاش کنید', 'error');
+      btn.textContent = prevText;
+    } finally {
+      btn.disabled = false;
+      if (state.online.roomData) renderOnlineRoomView(state.online.roomData);
+    }
   });
 
   // انتخاب بازی توسط میزبان
@@ -310,15 +331,29 @@ export function bindRoomViewEvents({ onStartOnlineMatch, onConfirm } = {}) {
     const gameId = btn.dataset.roomGame;
     sfx.click();
     haptic('light');
-    await updateOnlineRoomGame(gameId);
+    try {
+      await updateOnlineRoomGame(gameId);
+    } catch (err) {
+      showFeedbackToast('خطا در تغییر بازی اتاق', 'error');
+    }
   });
 
   // افزودن ربات توسط میزبان
   document.getElementById('room-add-bot-btn')?.addEventListener('click', async () => {
-    if (!state.online.isHost) return;
+    const btn = document.getElementById('room-add-bot-btn');
+    if (!state.online.isHost || !btn || btn.disabled) return;
     sfx.click();
     haptic('light');
-    await addBotToOnlineRoom();
+    btn.disabled = true;
+    btn.textContent = '⏳ در حال افزودن ربات...';
+    try {
+      await addBotToOnlineRoom();
+    } catch (err) {
+      showFeedbackToast('خطا در افزودن ربات', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '🤖 افزودن ربات';
+    }
   });
 
   // صفر کردن امتیازات اتاق توسط میزبان
@@ -327,8 +362,12 @@ export function bindRoomViewEvents({ onStartOnlineMatch, onConfirm } = {}) {
     sfx.click();
     haptic('warning');
     const runReset = async () => {
-      await resetOnlineRoomScores();
-      showFeedbackToast('امتیازات اتاق صفر شد', 'info');
+      try {
+        await resetOnlineRoomScores();
+        showFeedbackToast('امتیازات اتاق صفر شد', 'info');
+      } catch (err) {
+        showFeedbackToast('خطا در صفر کردن امتیازات', 'error');
+      }
     };
     if (roomHandlers.onConfirm) {
       roomHandlers.onConfirm({
@@ -342,7 +381,7 @@ export function bindRoomViewEvents({ onStartOnlineMatch, onConfirm } = {}) {
     }
   });
 
-  // اخراج بازیکن با کلیک روی دکمه ✕
+  // اخراج بازیکن با گزارش خطا در صورت شکست
   document.getElementById('online-room-players-list')?.addEventListener('click', (e) => {
     const kickBtn = e.target.closest('button[data-kick-uid]');
     if (!kickBtn || !state.online.isHost) return;
@@ -353,8 +392,12 @@ export function bindRoomViewEvents({ onStartOnlineMatch, onConfirm } = {}) {
     haptic('warning');
 
     const runKick = async () => {
-      await kickPlayerFromRoom(targetUid);
-      showFeedbackToast(`${targetName} از اتاق خارج شد`, 'info');
+      try {
+        await kickPlayerFromRoom(targetUid);
+        showFeedbackToast(`${targetName} از اتاق خارج شد`, 'info');
+      } catch (err) {
+        showFeedbackToast('خطا در اخراج بازیکن؛ دوباره تلاش کنید', 'error');
+      }
     };
 
     if (roomHandlers.onConfirm) {
@@ -369,12 +412,24 @@ export function bindRoomViewEvents({ onStartOnlineMatch, onConfirm } = {}) {
     }
   });
 
-  // خروج خودکار عضو از اتاق
+  // خروج کنترل‌شده عضو از اتاق
   document.getElementById('room-leave-btn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('room-leave-btn');
+    if (!btn || btn.disabled) return;
     sfx.click();
     haptic('light');
-    await leaveOnlineRoom();
-    showScreen('lobby');
+    btn.disabled = true;
+    btn.textContent = '...';
+    try {
+      await leaveOnlineRoom();
+      showScreen('lobby');
+    } catch (err) {
+      showFeedbackToast('خطا در ارتباط با سرور هنگام خروج', 'error');
+      showScreen('lobby');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'خروج';
+    }
   });
 
   // حذف کامل اتاق توسط میزبان
@@ -384,9 +439,13 @@ export function bindRoomViewEvents({ onStartOnlineMatch, onConfirm } = {}) {
     haptic('warning');
 
     const runDelete = async () => {
-      await deleteOnlineRoomByHost();
-      showScreen('lobby');
-      showFeedbackToast('اتاق حذف شد', 'info');
+      try {
+        await deleteOnlineRoomByHost();
+        showScreen('lobby');
+        showFeedbackToast('اتاق حذف شد', 'info');
+      } catch (err) {
+        showFeedbackToast('خطا در حذف اتاق', 'error');
+      }
     };
 
     if (roomHandlers.onConfirm) {
@@ -401,13 +460,24 @@ export function bindRoomViewEvents({ onStartOnlineMatch, onConfirm } = {}) {
     }
   });
 
-  // شروع مسابقه آنلاین توسط میزبان
-  document.getElementById('room-start-game-btn')?.addEventListener('click', () => {
-    if (!state.online.isHost) return;
+  // شروع مسابقه آنلاین توسط میزبان با Loading و اعلام خطا
+  document.getElementById('room-start-game-btn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('room-start-game-btn');
+    if (!state.online.isHost || !btn || btn.disabled) return;
     sfx.click();
     haptic('medium');
-    if (roomHandlers.onStartOnlineMatch) {
-      roomHandlers.onStartOnlineMatch();
+
+    btn.disabled = true;
+    btn.textContent = '⏳ در حال شروع مسابقه...';
+    try {
+      if (roomHandlers.onStartOnlineMatch) {
+        await roomHandlers.onStartOnlineMatch();
+      }
+    } catch (err) {
+      showFeedbackToast('خطا در شروع مسابقه؛ دوباره تلاش کنید', 'error');
+      if (state.online.roomData) renderOnlineRoomView(state.online.roomData);
+    } finally {
+      btn.disabled = false;
     }
   });
 }

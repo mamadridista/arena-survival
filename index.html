@@ -163,12 +163,12 @@
           </button>
 
           <form id="join-room-form" class="flex items-center gap-2" autocomplete="off">
-            <input id="join-room-code-input" type="text" dir="ltr" maxlength="6" placeholder="کد اتاق" class="flex-1 bg-slate-950/90 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2.5 text-sm font-black tracking-widest uppercase text-center text-cyan-300 outline-none" />
+            <input id="join-room-code-input" type="text" dir="ltr" maxlength="8" placeholder="کد اتاق" class="flex-1 bg-slate-950/90 border border-slate-700 focus:border-cyan-400 rounded-xl px-3 py-2.5 text-sm font-black tracking-widest uppercase text-center text-cyan-300 outline-none" />
             <button id="join-room-btn" type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-sm shrink-0 transition active:scale-95 disabled:opacity-40">ورود</button>
           </form>
 
           <div id="open-rooms-wrapper" class="hidden space-y-1.5 pt-1 border-t border-slate-800/80">
-            <div class="text-[11px] font-bold text-slate-400">اتاق‌های باز</div>
+            <div class="text-[11px] font-bold text-slate-400">اتاق‌های فعال اخیر شما</div>
             <div id="open-rooms-list" class="space-y-1.5 max-h-24 overflow-y-auto"></div>
           </div>
         </div>
@@ -202,11 +202,12 @@
     <!-- ==================== ۱.۵ اتاق انتظار آنلاین (مدیریت پیشرفته اتاق) ==================== -->
     <section id="online-room-screen" class="hidden flex-1 flex flex-col justify-between gap-2.5 animate-pop">
       <div class="space-y-2.5">
-        <!-- هدر اتاق -->
+        <!-- هدر اتاق + وضعیت اتصال زنده -->
         <header class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span id="room-code-display" dir="ltr" class="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-cyan-400/50 text-xl font-black tracking-[0.2em] text-cyan-300">A7K9M</span>
             <button id="room-copy-code-btn" type="button" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-base flex items-center justify-center transition active:scale-95" title="کپی کد">📋</button>
+            <span id="room-connection-pill" class="hidden text-[10px] font-black px-2 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-400/40">🟡 اتصال مجدد...</span>
           </div>
           <div class="flex items-center gap-1.5">
             <button id="room-delete-btn" type="button" class="hidden px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-300 text-xs font-black transition active:scale-95">حذف اتاق</button>
@@ -224,7 +225,7 @@
           </button>
         </div>
 
-        <!-- ویرایش سریع پروفایل داخل اتاق (بدون برگشت به لابی) -->
+        <!-- ویرایش سریع پروفایل داخل اتاق -->
         <div class="surface-card rounded-2xl p-2.5 flex items-center gap-2">
           <button id="room-my-avatar-btn" type="button" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-xl shrink-0 transition active:scale-90" title="تغییر آواتار">🦁</button>
           <input id="room-my-name-input" type="text" maxlength="16" placeholder="نام شما در اتاق..." class="flex-1 bg-slate-950/90 border border-slate-700/80 focus:border-cyan-400 rounded-xl px-3 py-2 text-xs font-bold text-white outline-none" />
@@ -407,7 +408,7 @@
           <div id="stroop-buttons" class="grid grid-cols-2 gap-2.5"></div>
         </div>
 
-        <!-- ۵. جاسوس کلمات (بازی جدید پنجم) -->
+        <!-- ۵. جاسوس کلمات -->
         <div id="view-spy" class="hidden flex flex-col gap-3.5">
           <div class="surface-card rounded-3xl p-4 text-center space-y-2">
             <span class="inline-block px-3.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-black">
@@ -420,7 +421,7 @@
           <div id="spy-options-grid" class="grid grid-cols-2 gap-2.5"></div>
         </div>
 
-        <!-- ۶. الگو نوری (بازی جدید ششم — شبکه ۳×۳) -->
+        <!-- ۶. الگو نوری -->
         <div id="view-pattern" class="hidden flex flex-col gap-3">
           <div class="surface-card rounded-3xl p-4 text-center space-y-3">
             <div class="flex items-center justify-between gap-2">
